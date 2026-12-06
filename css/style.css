@@ -289,6 +289,29 @@ textarea.input { min-height: 84px; resize: vertical; }
 .qc-valid { margin-top: 10px; font-size: 12px; color: #999; text-align: center; }
 @media print { #docWrap { display: block !important; } }
 
+
+/* ---------- 일정 색상 (파랑 → 주황 → 빨강) ---------- */
+.cal-d .ev.u-blue { background: #dbeafe; color: #1d4ed8; }
+.cal-d .ev.u-orange { background: #ffedd5; color: #c2410c; font-weight: 700; }
+.cal-d .ev.u-red { background: #dc2626; color: #fff; font-weight: 800; animation: blink 1s infinite; }
+.cal-d .ev.u-done { background: #dcfce7; color: #15803d; }
+.cal-d .ev.u-past { background: #f3f4f6; color: #6b7280; }
+.item.u-blue { border-left: 6px solid #3b82f6; }
+.item.u-orange { border-left: 6px solid #f97316; }
+.item.u-red { border-left: 6px solid #dc2626; background: #fef2f2; }
+.item.u-done { border-left: 6px solid #22c55e; }
+.badge.ub-blue { background: #dbeafe; color: #1d4ed8; }
+.badge.ub-orange { background: #ffedd5; color: #c2410c; }
+.badge.ub-red { background: #dc2626; color: #fff; animation: blink 1s infinite; }
+.badge.ub-past { background: #f3f4f6; color: #6b7280; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; color: var(--muted); margin: -4px 4px 12px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; margin-right: 4px; vertical-align: -1px; }
+.legend i.u-blue { background: #3b82f6; } .legend i.u-orange { background: #f97316; }
+.legend i.u-red { background: #dc2626; } .legend i.u-done { background: #22c55e; }
+.alarm-dot { width: 64px; height: 64px; border-radius: 50%; background: #dc2626; margin: 4px auto 10px; box-shadow: 0 0 0 0 rgba(220,38,38,.6); animation: pulse 1.2s infinite; }
+@keyframes blink { 50% { opacity: .45; } }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(220,38,38,.6); } 70% { box-shadow: 0 0 0 22px rgba(220,38,38,0); } 100% { box-shadow: 0 0 0 0 rgba(220,38,38,0); } }
+
 /* ---------- PC ---------- */
 @media (min-width: 900px) {
   body { font-size: 16px; }
@@ -333,3 +356,7 @@ textarea.input { min-height: 84px; resize: vertical; }
 .grid2 > *, .grid3 > *, .row > *, .money-row > * { min-width: 0; }
 input[type="date"].input, input[type="time"].input { -webkit-appearance: none; appearance: none; }
 html, body { overflow-x: hidden; }
+.item .top { flex-wrap: wrap; row-gap: 4px; }
+.item .top b { min-width: 0; overflow-wrap: anywhere; }
+.item .amt { white-space: nowrap; }
+.list, .item { min-width: 0; }

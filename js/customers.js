@@ -2,8 +2,11 @@
 function custKey(q) { return phoneKey(q.customer?.phone) || 'n:' + (q.customer?.name || ''); }
 
 function quoteItem(q, opts = {}) {
-  return `<a class="item" href="#doc/${q.id}">
+  const lv = q.visitDate ? Alarm.level(q) : '';
+  const lb = lv ? Alarm.label(q) : '';
+  return `<a class="item ${lv ? 'u-' + lv : ''}" href="#doc/${q.id}">
     <div class="top"><span class="badge s-${q.status}">${q.status}</span>
+      ${lb ? `<span class="badge ub-${lv}">${lb}</span>` : ''}
       <b>${esc(q.customer.name || '이름 없음')}</b>
       <span class="amt">${won(q.total)}</span></div>
     <div class="meta">${esc(q.no)} · ${esc(q.calc?.sizeLabel || '')}${q.method === 'nodrill' ? ' · 무타공' : ''}
@@ -124,6 +127,10 @@ const ScheduleView = {
         <button class="btn sm ghost" id="calToday" style="margin:6px auto 0;display:flex">오늘</button>
         <div class="cal" id="cal"></div>
       </section>
+      <div class="legend">
+        <span><i class="u-blue"></i>예정</span><span><i class="u-orange"></i>${Alarm.cfg().orangeHours}시간 이내</span>
+        <span><i class="u-red"></i>${Alarm.cfg().redMinutes}분 이내</span><span><i class="u-done"></i>시공완료</span>
+      </div>
       <section class="card">
         <h2 id="dayTitle"></h2>
         <div class="list" id="dayList"></div>
@@ -158,10 +165,11 @@ const ScheduleView = {
     for (let i = 0; i < 42; i++) {
       const d = new Date(start); d.setDate(start.getDate() + i);
       if (i >= 35 && d.getMonth() !== m.getMonth()) break;
-      const ds = ymd(d), list = byDay[ds] || [];
+      const ds = ymd(d), pri = { red: 0, orange: 1, blue: 2, past: 3, done: 4 };
+      const list = (byDay[ds] || []).slice().sort((x, y) => (pri[Alarm.level(x)] ?? 5) - (pri[Alarm.level(y)] ?? 5));
       html += `<button class="cal-d ${d.getMonth() !== m.getMonth() ? 'other' : ''} ${ds === todayStr ? 'today' : ''} ${ds === this.selected ? 'sel' : ''} ${d.getDay() === 0 ? 'sun' : d.getDay() === 6 ? 'sat' : ''}" data-d="${ds}">
         <span class="n">${d.getDate()}</span>
-        ${list.slice(0, 2).map(q => `<span class="ev s-${q.status}" title="${esc(q.visitTime || '')}">${esc(q.customer.name || q.visitTime || '방문')}</span>`).join('')}
+        ${list.slice(0, 2).map(q => `<span class="ev u-${Alarm.level(q) || 'blue'}" title="${esc(q.visitTime || '')}">${esc(q.customer.name || q.visitTime || '방문')}</span>`).join('')}
         ${list.length > 2 ? `<span class="more">+${list.length - 2}</span>` : ''}
       </button>`;
     }

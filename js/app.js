@@ -1,5 +1,5 @@
 /* 앱 시작 · 화면 이동 · 홈 화면 */
-const APP_VERSION = '1.0.3';
+const APP_VERSION = '1.1.0';
 
 const App = {
   installEvt: null,
@@ -88,6 +88,7 @@ const App = {
     });
     $('#syncBtn').onclick = () => Sync.run(true);
     this.render();
+    Alarm.start();
     if (Sync.configured() && navigator.onLine) Sync.run(false);
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       navigator.serviceWorker.register('service-worker.js').catch(err => console.warn('SW 등록 실패', err));

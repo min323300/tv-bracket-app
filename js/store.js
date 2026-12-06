@@ -16,8 +16,8 @@ function defaultSettings() {
     ],
     walls: [
       { id: 'concrete', name: '콘크리트', price: 0 },
-      { id: 'partition', name: '가벽', price: 10000 },
-      { id: 'gypsum', name: '석고보드', price: 10000 }
+      { id: 'partition', name: '가벽', price: 20000 },
+      { id: 'gypsum', name: '석고보드', price: 20000 }
     ],
     noDrillPrice: 200000, // 무타공 설치비 시작 가격 (기본 설치비 대신 적용)
     extras: [
@@ -29,6 +29,7 @@ function defaultSettings() {
     validDays: 14,
     footerNote: '· 본 견적은 발행일로부터 14일간 유효합니다.\n· 현장 벽체 상태에 따라 보강 공사가 필요한 경우 별도 견적이 적용될 수 있습니다.\n· 설치 후 1년간 브라켓 처짐·이탈 무상 A/S',
     defaultConditions: '',
+    alarm: { orangeHours: 3, redMinutes: 60, on: true },
     sheet: { url: '', token: '', auto: true }
   };
 }
@@ -57,6 +58,11 @@ const Store = {
     d.expenses = Array.isArray(d.expenses) ? d.expenses : [];
     d.meta = Object.assign(base.meta, d.meta || {});
     if (d.settings.noDrillPrice === 30000) d.settings.noDrillPrice = 200000; // 예전 임시값 교체
+    d.settings.alarm = Object.assign(defaultSettings().alarm, d.settings.alarm || {});
+    if (!d.meta.wallPrice2) { // 가벽·석고보드 10,000 → 20,000 (사용자 요청, 1회만)
+      d.settings.walls.forEach(w => { if ((w.id === 'partition' || w.id === 'gypsum') && w.price === 10000) w.price = 20000; });
+      d.meta.wallPrice2 = true;
+    }
     return d;
   },
 

@@ -39,6 +39,21 @@ const SettingsView = {
       </section>
 
       <section class="card">
+        <h2>일정 알림 · 색상</h2>
+        <p class="small muted">달력 색상: 파랑(예정) → 주황 → 빨강. 빨강이 되는 순간 소리·진동·알림이 울립니다.</p>
+        <div class="grid2">
+          <label class="field"><span>주황색 시작 (방문 몇 시간 전)</span><input class="input" type="number" inputmode="numeric" min="1" id="orangeHours" value="${Alarm.cfg().orangeHours}"></label>
+          <label class="field"><span>빨간색·알람 (방문 몇 분 전)</span><input class="input" type="number" inputmode="numeric" min="5" id="redMinutes" value="${Alarm.cfg().redMinutes}"></label>
+        </div>
+        <label class="check"><input type="checkbox" id="alarmOn" ${Alarm.cfg().on ? 'checked' : ''}> 알람 켜기</label>
+        <div class="grid2 mt">
+          <button class="btn" id="notifyPerm">🔔 휴대폰 알림 허용</button>
+          <button class="btn" id="alarmTest">▶ 알람 테스트</button>
+        </div>
+        <p class="small muted">※ 웹앱 특성상 <b>앱이 열려 있을 때</b>(화면에 띄워 두거나 최근 앱에 남아 있을 때) 알람이 울립니다. 앱을 완전히 종료하면 울리지 않으니, 시공 날에는 앱을 켜 두세요.</p>
+      </section>
+
+      <section class="card">
         <h2>부가세</h2>
         <div class="btn-col" id="vatSeg">
           ${[['none', '부가세 없음 (간이·면세)'], ['included', '금액에 부가세 포함'], ['add', '부가세 10% 별도 추가']].map(([k, l]) =>
@@ -113,6 +128,9 @@ const SettingsView = {
       else if (x.id === 'noDrill') s.noDrillPrice = num(x.value);
       else if (x.name === 'vat') s.vatMode = x.value;
       else if (x.id === 'validDays') s.validDays = num(x.value) || 14;
+      else if (x.id === 'orangeHours') s.alarm.orangeHours = Math.max(1, num(x.value) || 3);
+      else if (x.id === 'redMinutes') s.alarm.redMinutes = Math.max(5, num(x.value) || 60);
+      else if (x.id === 'alarmOn') s.alarm.on = x.checked;
       else if (['footerNote', 'defaultConditions'].includes(x.id)) s[x.id] = x.value;
       else if (x.id === 'sheetUrl') s.sheet.url = x.value.trim();
       else if (x.id === 'sheetToken') s.sheet.token = x.value.trim();
@@ -135,6 +153,10 @@ const SettingsView = {
         }
       } else if (b.id === 'logoDel') {
         s.company.logo = ''; this.touch(); this.render(el);
+      } else if (b.id === 'notifyPerm') {
+        Alarm.requestPermission();
+      } else if (b.id === 'alarmTest') {
+        Alarm.test();
       } else if (b.id === 'backupBtn') {
         this.backup();
       } else if (b.id === 'resetPrices') {
