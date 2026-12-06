@@ -1,0 +1,8 @@
+# 개인정보·백업 파일은 저장소에 올리지 않습니다
+*.json.bak
+backup*.json
+tv-bracket-backup*.json
+*.csv
+.DS_Store
+node_modules/
+test/screens/

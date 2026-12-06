@@ -1,0 +1,175 @@
+/* 고객 관리 · 일정(달력) */
+function custKey(q) { return phoneKey(q.customer?.phone) || 'n:' + (q.customer?.name || ''); }
+
+function quoteItem(q, opts = {}) {
+  return `<a class="item" href="#doc/${q.id}">
+    <div class="top"><span class="badge s-${q.status}">${q.status}</span>
+      <b>${esc(q.customer.name || '이름 없음')}</b>
+      <span class="amt">${won(q.total)}</span></div>
+    <div class="meta">${esc(q.no)} · ${esc(q.calc?.sizeLabel || '')}${q.method === 'nodrill' ? ' · 무타공' : ''}
+      ${q.visitDate ? ` · 📅 ${fmtDate(q.visitDate)} ${esc(q.visitTime || '')}` : ''}
+      ${opts.showAddr && q.customer.address ? `<br>📍 ${esc(q.customer.address)}` : ''}</div>
+  </a>`;
+}
+
+const CustomersView = {
+  filter: 'all',
+  term: '',
+
+  render(el) {
+    el.innerHTML = `
+      <div class="search">
+        <input class="input" id="custSearch" type="search" placeholder="이름 · 전화번호 · 주소 검색" value="${esc(this.term)}">
+        <div class="seg mt" id="custSeg">
+          <button data-f="all" class="${this.filter === 'all' ? 'on' : ''}">고객별</button>
+          ${STATUSES.map(s => `<button data-f="${s}" class="${this.filter === s ? 'on' : ''}">${s}</button>`).join('')}
+        </div>
+      </div>
+      <div class="list" id="custList"></div>`;
+    $('#custSearch').oninput = e => { this.term = e.target.value; this.renderList(); };
+    $('#custSeg').onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      this.filter = b.dataset.f;
+      $$('#custSeg button').forEach(x => x.classList.toggle('on', x === b));
+      this.renderList();
+    };
+    this.renderList();
+  },
+
+  match(q) {
+    const t = this.term.trim().toLowerCase();
+    if (!t) return true;
+    const digits = t.replace(/\D/g, '');
+    return (q.customer.name || '').toLowerCase().includes(t)
+      || (q.customer.address || '').toLowerCase().includes(t)
+      || (q.no || '').includes(t)
+      || (digits.length >= 2 && phoneKey(q.customer.phone).includes(digits));
+  },
+
+  renderList() {
+    const box = $('#custList');
+    const qs = Store.list('quotes').filter(q => this.match(q)).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+    if (this.filter !== 'all') {
+      const list = qs.filter(q => q.status === this.filter);
+      box.innerHTML = list.length ? list.map(q => quoteItem(q, { showAddr: true })).join('') : '<div class="empty">해당하는 견적이 없습니다.</div>';
+      return;
+    }
+    const groups = new Map();
+    qs.forEach(q => {
+      const k = custKey(q);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(q);
+    });
+    if (!groups.size) {
+      box.innerHTML = `<div class="empty">${this.term ? '검색 결과가 없습니다.' : '아직 저장된 고객이 없습니다.<br>견적을 저장하면 고객이 자동으로 등록됩니다.'}</div>`;
+      return;
+    }
+    box.innerHTML = [...groups.entries()].map(([k, list]) => {
+      const latest = list[0];
+      const done = list.filter(q => q.status === '시공완료');
+      return `<a class="item" href="#customer/${encodeURIComponent(k)}">
+        <div class="top"><b>${esc(latest.customer.name || '이름 없음')}</b>
+          <span class="badge s-${latest.status}">${latest.status}</span>
+          <span class="amt small muted">견적 ${list.length}건</span></div>
+        <div class="meta">📞 ${esc(fmtPhone(latest.customer.phone) || '-')}${latest.customer.address ? `<br>📍 ${esc(latest.customer.address)}` : ''}
+          ${done.length ? `<br>시공완료 ${done.length}건 · ${won(done.reduce((a, q) => a + num(q.total), 0))}` : ''}</div>
+      </a>`;
+    }).join('');
+  },
+
+  renderDetail(el, key) {
+    const list = Store.list('quotes').filter(q => custKey(q) === key)
+      .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.no || '').localeCompare(a.no || ''));
+    if (!list.length) { el.innerHTML = '<div class="empty">고객 정보가 없습니다.<br><a href="#customers">고객 목록으로</a></div>'; return; }
+    const c = list[0].customer;
+    const done = list.filter(q => q.status === '시공완료');
+    const tel = phoneKey(c.phone);
+    el.innerHTML = `
+      <section class="card">
+        <h2>${esc(c.name || '이름 없음')} 님</h2>
+        <div class="meta">📞 ${esc(fmtPhone(c.phone) || '-')}</div>
+        ${c.address ? `<div class="meta">📍 ${esc(c.address)}</div>` : ''}
+        <div class="stats mt">
+          <div class="stat"><small>시공 완료</small><b>${done.length}건</b></div>
+          <div class="stat"><small>누적 매출</small><b>${won(done.reduce((a, q) => a + num(q.total), 0))}</b></div>
+        </div>
+        <div class="grid2 mt">
+          ${tel ? `<a class="btn" href="tel:${tel}">📞 전화</a><a class="btn" href="sms:${tel}">✉️ 문자</a>` : ''}
+          <button class="btn primary" id="newForCust" style="grid-column:1/-1">+ 이 고객 새 견적</button>
+        </div>
+      </section>
+      <section class="card">
+        <h2>견적 · 시공 이력 (${list.length}건)</h2>
+        <div class="list">${list.map(q => quoteItem(q)).join('')}</div>
+      </section>`;
+    $('#newForCust').onclick = () => QuoteView.newFor(c);
+  }
+};
+
+const ScheduleView = {
+  month: null, // Date (1일)
+  selected: null,
+
+  render(el) {
+    const today = new Date();
+    if (!this.month) this.month = new Date(today.getFullYear(), today.getMonth(), 1);
+    if (!this.selected) this.selected = ymd(today);
+    el.innerHTML = `
+      <section class="card">
+        <div class="row">
+          <button class="btn sm" id="calPrev" aria-label="이전 달">◀</button>
+          <h2 style="flex:1;text-align:center;margin:0" id="calTitle"></h2>
+          <button class="btn sm" id="calNext" aria-label="다음 달">▶</button>
+        </div>
+        <button class="btn sm ghost" id="calToday" style="margin:6px auto 0;display:flex">오늘</button>
+        <div class="cal" id="cal"></div>
+      </section>
+      <section class="card">
+        <h2 id="dayTitle"></h2>
+        <div class="list" id="dayList"></div>
+      </section>
+      <section class="card">
+        <h2>다가오는 일정</h2>
+        <div class="list" id="upcoming"></div>
+      </section>`;
+    $('#calPrev').onclick = () => { this.month.setMonth(this.month.getMonth() - 1); this.draw(); };
+    $('#calNext').onclick = () => { this.month.setMonth(this.month.getMonth() + 1); this.draw(); };
+    $('#calToday').onclick = () => { this.month = new Date(today.getFullYear(), today.getMonth(), 1); this.selected = ymd(today); this.draw(); };
+    $('#cal').onclick = e => {
+      const d = e.target.closest('[data-d]')?.dataset.d; if (!d) return;
+      this.selected = d; this.draw();
+    };
+    this.draw();
+  },
+
+  events() {
+    return Store.list('quotes').filter(q => q.visitDate && q.status !== '취소')
+      .sort((a, b) => (a.visitDate + (a.visitTime || '')).localeCompare(b.visitDate + (b.visitTime || '')));
+  },
+
+  draw() {
+    const m = this.month, evs = this.events();
+    const byDay = {};
+    evs.forEach(q => { (byDay[q.visitDate] = byDay[q.visitDate] || []).push(q); });
+    $('#calTitle').textContent = `${m.getFullYear()}년 ${m.getMonth() + 1}월`;
+    const start = new Date(m); start.setDate(1 - m.getDay());
+    const todayStr = ymd();
+    let html = '일월화수목금토'.split('').map((w, i) => `<div class="cal-h ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</div>`).join('');
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(start); d.setDate(start.getDate() + i);
+      if (i >= 35 && d.getMonth() !== m.getMonth()) break;
+      const ds = ymd(d), list = byDay[ds] || [];
+      html += `<button class="cal-d ${d.getMonth() !== m.getMonth() ? 'other' : ''} ${ds === todayStr ? 'today' : ''} ${ds === this.selected ? 'sel' : ''} ${d.getDay() === 0 ? 'sun' : d.getDay() === 6 ? 'sat' : ''}" data-d="${ds}">
+        <span class="n">${d.getDate()}</span>
+        ${list.slice(0, 2).map(q => `<span class="ev s-${q.status}" title="${esc(q.visitTime || '')}">${esc(q.customer.name || q.visitTime || '방문')}</span>`).join('')}
+        ${list.length > 2 ? `<span class="more">+${list.length - 2}</span>` : ''}
+      </button>`;
+    }
+    $('#cal').innerHTML = html;
+    const sel = byDay[this.selected] || [];
+    $('#dayTitle').textContent = `${fmtDate(this.selected)} 일정 ${sel.length}건`;
+    $('#dayList').innerHTML = sel.length ? sel.map(q => quoteItem(q, { showAddr: true })).join('') : '<div class="empty">일정이 없습니다.</div>';
+    const up = evs.filter(q => q.visitDate >= todayStr && q.status !== '시공완료').slice(0, 10);
+    $('#upcoming').innerHTML = up.length ? up.map(q => quoteItem(q, { showAddr: true })).join('') : '<div class="empty">예정된 방문이 없습니다.</div>';
+  }
+};

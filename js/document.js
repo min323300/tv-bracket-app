@@ -1,0 +1,187 @@
+/* 견적서 발행 화면: 견적서 보기, 이미지 저장, 인쇄/PDF, 당근 문구 복사, 공유 */
+const DocView = {
+  render(el, id) {
+    const q = Store.get('quotes', id);
+    if (!q) { el.innerHTML = '<div class="empty">견적을 찾을 수 없습니다.<br><a href="#customers">고객 목록으로</a></div>'; return; }
+    el.innerHTML = `
+      <div class="card no-print">
+        <div class="row wrap">
+          <span class="badge s-${q.status}">${q.status}</span>
+          <b>${esc(q.no)}</b>
+          <span class="spacer"></span>
+          <select class="input" id="docStatus" style="max-width:150px;min-height:40px">
+            ${STATUSES.map(s => `<option ${q.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="doc-wrap"><div class="doc" id="docSheet">${this.html(q)}</div></div>
+      <div class="card no-print">
+        <div class="grid2">
+          <button class="btn primary" data-act="copy">💬 당근 문구 복사</button>
+          <button class="btn primary" data-act="share">📤 공유하기</button>
+          <button class="btn" data-act="image">📸 견적서 캡처</button>
+          <button class="btn" data-act="print">🖨️ PDF · 인쇄</button>
+          <a class="btn" href="#quote/${q.id}">✏️ 수정</a>
+          <button class="btn" data-act="dup">📄 복제</button>
+          <a class="btn" href="#customer/${encodeURIComponent(custKey(q))}">👤 고객 이력</a>
+          <button class="btn danger" data-act="del">🗑️ 삭제</button>
+        </div>
+        <p class="small muted">PDF 저장: 인쇄 화면에서 프린터를 "PDF로 저장"으로 선택하세요.</p>
+      </div>`;
+
+    $('#docStatus').onchange = e => {
+      q.status = e.target.value;
+      if (q.status === '시공완료' && !q.doneDate) q.doneDate = q.visitDate || ymd();
+      if (q.status !== '시공완료') delete q.doneDate;
+      Store.upsert('quotes', q);
+      toast(`상태: ${q.status}`);
+      this.render(el, id);
+    };
+    el.onclick = async e => {
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (!act) return;
+      if (act === 'copy') { await copyText(this.text(q)); toast('견적 문구를 복사했습니다. 당근 채팅에 붙여넣기 하세요'); this.markSent(q); }
+      if (act === 'share') this.share(q);
+      if (act === 'image') this.capture(q);
+      if (act === 'print') window.print();
+      if (act === 'dup') QuoteView.duplicate(q.id);
+      if (act === 'del') {
+        if (await confirmBox(`견적 ${q.no} (${q.customer.name || '고객명 없음'})을 삭제할까요?`)) {
+          Store.remove('quotes', q.id);
+          toast('삭제했습니다');
+          location.hash = '#customers';
+        }
+      }
+    };
+  },
+
+  /* 상담중 견적을 보내면 자동으로 '견적발송'으로 */
+  markSent(q) {
+    if (q.status === '상담중') { q.status = '견적발송'; Store.upsert('quotes', q); const sel = $('#docStatus'); if (sel) sel.value = '견적발송'; }
+  },
+
+  html(q) {
+    const s = Store.settings, c = s.company, k = q.calc || calcQuote(q);
+    const lines = q.lines || calcQuote(q).lines;
+    const vatMode = k.vatMode || s.vatMode;
+    const valid = parseYmd(q.date); valid.setDate(valid.getDate() + num(s.validDays || 14));
+    return `
+      <div class="head">
+        ${c.logo ? `<img src="${c.logo}" alt="로고">` : ''}
+        <div class="co"><b>${esc(c.name)}</b>
+          <span>${esc(c.phone)}${c.address ? ' · ' + esc(c.address) : ''}${c.bizNo ? '<br>사업자등록번호 ' + esc(c.bizNo) : ''}</span></div>
+      </div>
+      <div class="title">견 적 서</div>
+      <table class="info">
+        <tr><th>견적번호</th><td>${esc(q.no)}</td></tr>
+        <tr><th>작성일</th><td>${fmtDate(q.date)} <span style="color:#777">(유효기간 ${fmtDate(ymd(valid))})</span></td></tr>
+        <tr><th>고객명</th><td>${esc(q.customer.name) || '-'} 님</td></tr>
+        <tr><th>연락처</th><td>${esc(fmtPhone(q.customer.phone)) || '-'}</td></tr>
+        <tr><th>설치 주소</th><td>${esc(q.customer.address) || '-'}</td></tr>
+        <tr><th>TV</th><td>${esc(k.sizeLabel || '')}${q.tvModel ? ' / ' + esc(q.tvModel) : ''}</td></tr>
+        <tr><th>벽체·공법</th><td>${esc(k.wallName || '')} / ${q.method === 'nodrill' ? '무타공' : '타공'}</td></tr>
+        ${q.visitDate ? `<tr><th>방문 예정</th><td>${fmtDate(q.visitDate)} ${esc(q.visitTime || '')}</td></tr>` : ''}
+      </table>
+      <table class="items">
+        <thead><tr><th>항목</th><th style="text-align:center">수량</th><th>금액</th></tr></thead>
+        <tbody>
+          ${lines.map(l => `<tr><td>${esc(l.name)}${l.qty > 1 ? `<br><small style="color:#777">${won(l.unit)} × ${l.qty}</small>` : ''}</td><td class="q">${l.qty}</td><td>${won(l.amount)}</td></tr>`).join('')}
+          ${k.discount ? `<tr class="disc"><td>할인</td><td class="q"></td><td>-${won(k.discount)}</td></tr>` : ''}
+        </tbody>
+      </table>
+      <div class="sum">
+        ${vatMode === 'add' ? `<div><span>공급가액</span><span>${won(k.net)}</span></div><div><span>부가세 (10%)</span><span>${won(k.vat)}</span></div>` : ''}
+        ${vatMode === 'included' ? `<div><span>공급가액</span><span>${won(k.supply)}</span></div><div><span>부가세</span><span>${won(k.vat)}</span></div>` : ''}
+        <div class="grand"><span>총 견적 금액</span><span>${won(k.total)}</span></div>
+        ${vatMode === 'none' ? '' : `<div style="justify-content:flex-end;color:#777;font-size:12px">부가세 포함</div>`}
+      </div>
+      ${q.conditions ? `<div class="notes"><b>시공 조건 · 특이사항</b>${esc(q.conditions)}</div>` : ''}
+      ${s.footerNote ? `<div class="foot">${esc(s.footerNote)}</div>` : ''}`;
+  },
+
+  text(q) {
+    const s = Store.settings, k = q.calc || calcQuote(q);
+    const lines = q.lines || calcQuote(q).lines;
+    const out = [];
+    out.push(`[${s.company.name}] TV 설치 견적 안내`);
+    out.push(`견적번호 ${q.no} (${fmtDate(q.date)})`);
+    out.push('');
+    if (q.customer.name) out.push(`고객님: ${q.customer.name} 님`);
+    out.push(`TV: ${k.sizeLabel || ''}${q.tvModel ? ' / ' + q.tvModel : ''}`);
+    out.push(`벽체: ${k.wallName || ''} / ${q.method === 'nodrill' ? '무타공' : '타공'}`);
+    if (q.customer.address) out.push(`주소: ${q.customer.address}`);
+    out.push('');
+    out.push('■ 시공 내역');
+    lines.forEach(l => out.push(`- ${l.name}${l.qty > 1 ? ` ×${l.qty}` : ''}: ${won(l.amount)}`));
+    if (k.discount) out.push(`- 할인: -${won(k.discount)}`);
+    if ((k.vatMode || s.vatMode) === 'add') out.push(`- 부가세(10%): ${won(k.vat)}`);
+    out.push('');
+    out.push(`▶ 총 견적 금액: ${won(k.total)}${(k.vatMode || s.vatMode) !== 'none' ? ' (부가세 포함)' : ''}`);
+    if (q.visitDate) out.push(`▶ 방문 예정: ${fmtDate(q.visitDate)} ${q.visitTime || ''}`.trim());
+    if (q.conditions) { out.push(''); out.push('■ 특이사항'); out.push(q.conditions); }
+    if (s.footerNote) { out.push(''); out.push(s.footerNote); }
+    out.push('');
+    out.push(`문의: ${s.company.phone}`);
+    return out.join('\n');
+  },
+
+  async toBlob() {
+    if (!window.html2canvas) throw new Error('이미지 모듈을 불러오지 못했습니다');
+    const node = $('#docSheet');
+    const canvas = await html2canvas(node, { scale: 2, backgroundColor: '#ffffff', useCORS: true, windowWidth: 680 });
+    return new Promise(res => canvas.toBlob(res, 'image/png'));
+  },
+
+  /* 견적서 캡처: 이미지로 만들어 미리보기 → 사진첩 저장 / 공유 / 파일 저장 */
+  async capture(q) {
+    let blob;
+    try {
+      toast('견적서 캡처 중…');
+      blob = await this.toBlob();
+    } catch (e) { toast('캡처 실패: ' + e.message); return; }
+    const name = `quote_${q.no}.png`; // 한글 파일명은 일부 기기에서 깨져 영문 사용
+    const file = new File([blob], name, { type: 'image/png' });
+    const url = URL.createObjectURL(blob);
+    const canShareFile = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+    openModal(`
+      <h2>📸 견적서 캡처</h2>
+      <img src="${url}" alt="견적서 이미지" style="width:100%;border:1px solid var(--line);border-radius:8px">
+      <p class="small muted">휴대폰에서는 이미지를 길게 눌러 "사진 저장"을 해도 됩니다.</p>
+      <div class="btn-col">
+        ${canShareFile ? '<button class="btn primary" data-c="share">📤 사진첩 저장 · 카톡/당근으로 보내기</button>' : ''}
+        <button class="btn ${canShareFile ? '' : 'primary'}" data-c="save">⬇️ 이미지 파일 저장</button>
+        <button class="btn" data-c="close">닫기</button>
+      </div>`, sheet => {
+      sheet.onclick = async e => {
+        const c = e.target.closest('[data-c]')?.dataset.c; if (!c) return;
+        if (c === 'save') { downloadBlob(blob, name); toast('이미지를 저장했습니다'); }
+        if (c === 'share') {
+          try { await navigator.share({ files: [file], title: '견적서 ' + q.no }); this.markSent(q); }
+          catch (err) { if (err.name !== 'AbortError') { downloadBlob(blob, name); toast('공유가 안 되어 파일로 저장했습니다'); } }
+        }
+        if (c === 'close') { closeModal(); URL.revokeObjectURL(url); }
+      };
+    });
+  },
+
+  async share(q) {
+    const text = this.text(q);
+    try {
+      if (navigator.share) {
+        let files;
+        try {
+          const blob = await this.toBlob();
+          const f = new File([blob], `quote_${q.no}.png`, { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [f] })) files = [f];
+        } catch { /* 이미지 없이 공유 */ }
+        await navigator.share(files ? { files, text, title: '견적서 ' + q.no } : { text, title: '견적서 ' + q.no });
+        this.markSent(q);
+        return;
+      }
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+    }
+    await copyText(text);
+    toast('공유 기능이 없는 기기라 문구를 복사했습니다');
+  }
+};
