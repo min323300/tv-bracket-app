@@ -1,5 +1,7 @@
 /* 견적서 발행 화면: 견적서 보기, 이미지 저장, 인쇄/PDF, 당근 문구 복사, 공유 */
 const DocView = {
+  mode: localStorage.getItem('tvb.docMode') || 'card', // card: 휴대폰 전송용 카드 / doc: A4 문서
+
   render(el, id) {
     const q = Store.get('quotes', id);
     if (!q) { el.innerHTML = '<div class="empty">견적을 찾을 수 없습니다.<br><a href="#customers">고객 목록으로</a></div>'; return; }
@@ -14,7 +16,12 @@ const DocView = {
           </select>
         </div>
       </div>
-      <div class="doc-wrap"><div class="doc" id="docSheet">${this.html(q)}</div></div>
+      <div class="seg no-print" id="docMode">
+        <button data-m="card" class="${this.mode === 'card' ? 'on' : ''}">📱 카드형 (휴대폰 전송용)</button>
+        <button data-m="doc" class="${this.mode === 'doc' ? 'on' : ''}">📄 문서형 (A4 인쇄용)</button>
+      </div>
+      <div class="doc-wrap ${this.mode === 'card' ? 'hidden' : ''}" id="docWrap"><div class="doc" id="docSheet">${this.html(q)}</div></div>
+      <div class="qcard-wrap no-print ${this.mode === 'card' ? '' : 'hidden'}" id="cardWrap"><div class="qcard" id="docCard">${this.cardHtml(q)}</div></div>
       <div class="card no-print">
         <div class="grid2">
           <button class="btn primary" data-act="copy">💬 당근 문구 복사</button>
@@ -37,6 +44,14 @@ const DocView = {
       toast(`상태: ${q.status}`);
       this.render(el, id);
     };
+    $('#docMode').onclick = e => {
+      const b = e.target.closest('[data-m]'); if (!b) return;
+      this.mode = b.dataset.m;
+      localStorage.setItem('tvb.docMode', this.mode);
+      $$('#docMode button').forEach(x => x.classList.toggle('on', x === b));
+      $('#docWrap').classList.toggle('hidden', this.mode === 'card');
+      $('#cardWrap').classList.toggle('hidden', this.mode !== 'card');
+    };
     el.onclick = async e => {
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (!act) return;
@@ -58,6 +73,39 @@ const DocView = {
   /* 상담중 견적을 보내면 자동으로 '견적발송'으로 */
   markSent(q) {
     if (q.status === '상담중') { q.status = '견적발송'; Store.upsert('quotes', q); const sel = $('#docStatus'); if (sel) sel.value = '견적발송'; }
+  },
+
+  /* 휴대폰 전송·캡처용 한 장짜리 세로 카드 */
+  cardHtml(q) {
+    const s = Store.settings, c = s.company, k = q.calc || calcQuote(q);
+    const lines = q.lines || calcQuote(q).lines;
+    const vatMode = k.vatMode || s.vatMode;
+    const valid = parseYmd(q.date); valid.setDate(valid.getDate() + num(s.validDays || 14));
+    return `
+      <div class="qc-head">
+        ${c.logo ? `<img src="${c.logo}" alt="">` : '<div class="qc-logo">📺</div>'}
+        <div><b>${esc(c.name)}</b><span>${esc(c.phone)}</span></div>
+      </div>
+      <div class="qc-body">
+        <div class="qc-title">TV 설치 견적서</div>
+        <div class="qc-no">No. ${esc(q.no)} · ${fmtDate(q.date)}</div>
+        <div class="qc-cust">
+          <div><span>고객</span><b>${esc(q.customer.name) || '-'} 님</b></div>
+          <div><span>TV</span><b>${esc(k.sizeLabel || '')}${q.tvModel ? '<br><small>' + esc(q.tvModel) + '</small>' : ''}</b></div>
+          <div><span>시공</span><b>${q.method === 'nodrill' ? '무타공' : esc(k.wallName || '') + ' 타공'}</b></div>
+          ${q.visitDate ? `<div><span>방문</span><b>${fmtDate(q.visitDate)} ${esc(q.visitTime || '')}</b></div>` : ''}
+          ${q.customer.address ? `<div class="full"><span>주소</span><b>${esc(q.customer.address)}</b></div>` : ''}
+        </div>
+        <div class="qc-lines">
+          ${lines.map(l => `<div><span>${esc(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ''}</span><b>${won(l.amount)}</b></div>`).join('')}
+          ${k.discount ? `<div class="disc"><span>할인</span><b>-${won(k.discount)}</b></div>` : ''}
+          ${vatMode === 'add' ? `<div class="sub"><span>부가세 (10%)</span><b>${won(k.vat)}</b></div>` : ''}
+        </div>
+        <div class="qc-total"><span>총 견적 금액${vatMode !== 'none' ? ' (VAT 포함)' : ''}</span><b>${won(k.total)}</b></div>
+        ${q.conditions ? `<div class="qc-note"><b>특이사항</b>${esc(q.conditions)}</div>` : ''}
+        ${s.footerNote ? `<div class="qc-foot">${esc(s.footerNote)}</div>` : ''}
+        <div class="qc-valid">유효기간 ${fmtDate(ymd(valid))}까지 · 문의 ${esc(c.phone)}</div>
+      </div>`;
   },
 
   html(q) {
@@ -127,8 +175,9 @@ const DocView = {
 
   async toBlob() {
     if (!window.html2canvas) throw new Error('이미지 모듈을 불러오지 못했습니다');
-    const node = $('#docSheet');
-    const canvas = await html2canvas(node, { scale: 2, backgroundColor: '#ffffff', useCORS: true, windowWidth: 680 });
+    const card = this.mode === 'card';
+    const node = card ? $('#docCard') : $('#docSheet');
+    const canvas = await html2canvas(node, { scale: card ? 3 : 2, backgroundColor: card ? null : '#ffffff', useCORS: true, windowWidth: card ? 420 : 680 });
     return new Promise(res => canvas.toBlob(res, 'image/png'));
   },
 

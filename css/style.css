@@ -256,6 +256,39 @@ textarea.input { min-height: 84px; resize: vertical; }
 .doc .notes b { display: block; margin-bottom: 4px; }
 .doc .foot { margin-top: 14px; font-size: 13px; color: #555; white-space: pre-wrap; border-top: 1px solid #eee; padding-top: 10px; }
 
+
+/* ---------- 카드형 견적서 (휴대폰 전송용) ---------- */
+.qcard-wrap { display: flex; justify-content: center; margin-bottom: 12px; }
+.qcard {
+  width: 100%; max-width: 380px; background: #fff; border-radius: 20px; overflow: hidden;
+  box-shadow: 0 6px 24px rgba(0,0,0,.10); border: 1px solid var(--line); color: #111;
+}
+.qc-head { display: flex; align-items: center; gap: 12px; padding: 18px 20px; background: var(--orange); color: #fff; }
+.qc-head img, .qc-logo { width: 46px; height: 46px; border-radius: 12px; background: #fff; object-fit: contain; display: flex; align-items: center; justify-content: center; font-size: 26px; }
+.qc-head b { display: block; font-size: 19px; }
+.qc-head span { font-size: 14px; opacity: .92; }
+.qc-body { padding: 18px 20px 20px; }
+.qc-title { font-size: 22px; font-weight: 900; }
+.qc-no { font-size: 13px; color: #777; margin: 2px 0 14px; }
+.qc-cust { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+.qc-cust div { background: var(--orange-soft); border-radius: 10px; padding: 8px 10px; }
+.qc-cust div.full { grid-column: 1 / -1; }
+.qc-cust span { display: block; font-size: 12px; color: var(--orange-dark); font-weight: 700; }
+.qc-cust b { font-size: 15px; }
+.qc-cust small { font-weight: 500; color: #555; }
+.qc-lines div { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px dashed #e5e5e5; font-size: 15px; }
+.qc-lines b { white-space: nowrap; font-weight: 600; }
+.qc-lines .disc { color: var(--red); }
+.qc-lines .sub { color: #666; }
+.qc-total { margin-top: 12px; background: #111; color: #fff; border-radius: 14px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; }
+.qc-total span { font-size: 14px; }
+.qc-total b { font-size: 24px; color: #fdba74; }
+.qc-note { margin-top: 12px; font-size: 14px; background: #fafafa; border-radius: 10px; padding: 10px 12px; white-space: pre-wrap; }
+.qc-note b { display: block; margin-bottom: 2px; }
+.qc-foot { margin-top: 10px; font-size: 12px; color: #666; white-space: pre-wrap; line-height: 1.5; }
+.qc-valid { margin-top: 10px; font-size: 12px; color: #999; text-align: center; }
+@media print { #docWrap { display: block !important; } }
+
 /* ---------- PC ---------- */
 @media (min-width: 900px) {
   body { font-size: 16px; }
