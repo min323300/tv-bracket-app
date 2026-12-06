@@ -173,64 +173,75 @@ const DocView = {
     return out.join('\n');
   },
 
+  /* 카카오톡·당근이 잘 받는 JPG(흰 배경)로 만듭니다 */
   async toBlob() {
     if (!window.html2canvas) throw new Error('이미지 모듈을 불러오지 못했습니다');
     const card = this.mode === 'card';
     const node = card ? $('#docCard') : $('#docSheet');
-    const canvas = await html2canvas(node, { scale: card ? 3 : 2, backgroundColor: card ? null : '#ffffff', useCORS: true, windowWidth: card ? 420 : 680 });
-    return new Promise(res => canvas.toBlob(res, 'image/png'));
+    const canvas = await html2canvas(node, { scale: card ? 3 : 2, backgroundColor: '#ffffff', useCORS: true, windowWidth: card ? 420 : 680 });
+    return new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.92));
   },
 
-  /* 견적서 캡처: 이미지로 만들어 미리보기 → 사진첩 저장 / 공유 / 파일 저장 */
+  imageFile(blob, q) {
+    return new File([blob], `quote_${q.no}.jpg`, { type: 'image/jpeg', lastModified: Date.now() });
+  },
+
+  /* 이미지 파일만 공유 (문구를 같이 넣으면 카카오톡이 "지원하지 않는 파일 형식"으로 거부함)
+     → 문구는 클립보드에 복사해 두어 채팅창에 붙여넣을 수 있게 함 */
+  async shareImage(q, blob) {
+    const file = this.imageFile(blob, q);
+    if (!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] }))) return false;
+    try { await copyText(this.text(q)); } catch { /* 무시 */ }
+    try {
+      await navigator.share({ files: [file] });
+      this.markSent(q);
+      toast('견적 문구도 복사되어 있어요. 채팅창에 붙여넣기 하세요');
+    } catch (err) {
+      if (err.name !== 'AbortError') { downloadBlob(blob, file.name); toast('공유가 안 되어 사진으로 저장했습니다'); }
+    }
+    return true;
+  },
+
+  /* 견적서 캡처: 이미지로 만들어 미리보기 → 카톡/당근 전송 / 사진 저장 */
   async capture(q) {
     let blob;
     try {
       toast('견적서 캡처 중…');
       blob = await this.toBlob();
     } catch (e) { toast('캡처 실패: ' + e.message); return; }
-    const name = `quote_${q.no}.png`; // 한글 파일명은 일부 기기에서 깨져 영문 사용
-    const file = new File([blob], name, { type: 'image/png' });
+    const file = this.imageFile(blob, q);
     const url = URL.createObjectURL(blob);
     const canShareFile = !!(navigator.canShare && navigator.canShare({ files: [file] }));
     openModal(`
       <h2>📸 견적서 캡처</h2>
-      <img src="${url}" alt="견적서 이미지" style="width:100%;border:1px solid var(--line);border-radius:8px">
-      <p class="small muted">휴대폰에서는 이미지를 길게 눌러 "사진 저장"을 해도 됩니다.</p>
-      <div class="btn-col">
-        ${canShareFile ? '<button class="btn primary" data-c="share">📤 사진첩 저장 · 카톡/당근으로 보내기</button>' : ''}
-        <button class="btn ${canShareFile ? '' : 'primary'}" data-c="save">⬇️ 이미지 파일 저장</button>
-        <button class="btn" data-c="close">닫기</button>
-      </div>`, sheet => {
+      <div class="btn-col" style="margin-bottom:12px">
+        ${canShareFile ? '<button class="btn primary" data-c="share">📤 카톡 · 당근으로 보내기</button>' : ''}
+        <button class="btn ${canShareFile ? '' : 'primary'}" data-c="save">⬇️ 사진으로 저장</button>
+      </div>
+      <img src="${url}" alt="견적서 이미지" style="width:100%;border:1px solid var(--line);border-radius:12px">
+      <p class="small muted">이미지를 길게 눌러 "이미지 저장"을 해도 됩니다.</p>
+      <button class="btn block" data-c="close">닫기</button>`, sheet => {
       sheet.onclick = async e => {
         const c = e.target.closest('[data-c]')?.dataset.c; if (!c) return;
-        if (c === 'save') { downloadBlob(blob, name); toast('이미지를 저장했습니다'); }
-        if (c === 'share') {
-          try { await navigator.share({ files: [file], title: '견적서 ' + q.no }); this.markSent(q); }
-          catch (err) { if (err.name !== 'AbortError') { downloadBlob(blob, name); toast('공유가 안 되어 파일로 저장했습니다'); } }
-        }
+        if (c === 'save') { downloadBlob(blob, file.name); toast('사진으로 저장했습니다'); }
+        if (c === 'share') await this.shareImage(q, blob);
         if (c === 'close') { closeModal(); URL.revokeObjectURL(url); }
       };
     });
   },
 
   async share(q) {
-    const text = this.text(q);
     try {
-      if (navigator.share) {
-        let files;
-        try {
-          const blob = await this.toBlob();
-          const f = new File([blob], `quote_${q.no}.png`, { type: 'image/png' });
-          if (navigator.canShare && navigator.canShare({ files: [f] })) files = [f];
-        } catch { /* 이미지 없이 공유 */ }
-        await navigator.share(files ? { files, text, title: '견적서 ' + q.no } : { text, title: '견적서 ' + q.no });
-        this.markSent(q);
-        return;
-      }
-    } catch (e) {
-      if (e.name === 'AbortError') return;
+      const blob = await this.toBlob();
+      if (await this.shareImage(q, blob)) return;
+    } catch { /* 이미지 없이 문구 공유 */ }
+    const text = this.text(q);
+    if (navigator.share) {
+      try { await navigator.share({ text }); this.markSent(q); return; }
+      catch (e) { if (e.name === 'AbortError') return; }
     }
     await copyText(text);
     toast('공유 기능이 없는 기기라 문구를 복사했습니다');
   }
+
 };

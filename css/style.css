@@ -327,3 +327,9 @@ textarea.input { min-height: 84px; resize: vertical; }
 .cal-d .ev.s-상담중, .cal-d .ev.s-견적발송 { background: #fff7ed; color: var(--orange-dark); }
 .cal-d .more { font-size: 11px; color: var(--muted); text-align: center; }
 @media (min-width: 700px) { .cal-d { min-height: 86px; } .cal-d .ev { font-size: 12px; } }
+
+/* 좁은 화면(갤럭시 등)에서 날짜·금액 입력칸이 화면 밖으로 넘치지 않게 */
+.input, select.input { min-width: 0; max-width: 100%; }
+.grid2 > *, .grid3 > *, .row > *, .money-row > * { min-width: 0; }
+input[type="date"].input, input[type="time"].input { -webkit-appearance: none; appearance: none; }
+html, body { overflow-x: hidden; }
