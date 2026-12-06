@@ -32,7 +32,7 @@ const QuoteView = {
           ${s.sizes.map(z => `<button type="button" class="chip ${q.sizeId === z.id ? 'on' : ''}" data-size="${z.id}">
             <b>${esc(z.label)}</b><small>${z.price == null ? '직접 입력' : won(z.price)}</small></button>`).join('')}
         </div>
-        <div id="customBaseWrap" class="mt ${(s.sizes.find(z => z.id === q.sizeId)?.price == null) ? '' : 'hidden'}">
+        <div id="customBaseWrap" class="mt ${(q.method !== 'nodrill' && s.sizes.find(z => z.id === q.sizeId)?.price == null) ? '' : 'hidden'}">
           <label class="field"><span>86인치 이상 별도 견적 금액</span>
             <input class="input money" id="customBase" value="${moneyVal(q.customBase)}" placeholder="0"></label>
         </div>
@@ -49,7 +49,12 @@ const QuoteView = {
         <p class="small muted">벽체는 한 가지만 선택되어 가벽·석고보드 추가비가 중복 부과되지 않습니다.</p>
         <div class="chips two">
           <button type="button" class="chip ${q.method !== 'nodrill' ? 'on' : ''}" data-method="drill"><b>타공</b><small>일반 설치</small></button>
-          <button type="button" class="chip ${q.method === 'nodrill' ? 'on' : ''}" data-method="nodrill"><b>무타공</b><small>+${won(s.noDrillPrice)}</small></button>
+          <button type="button" class="chip ${q.method === 'nodrill' ? 'on' : ''}" data-method="nodrill"><b>무타공</b><small>${won(s.noDrillPrice)}부터</small></button>
+        </div>
+        <div id="noDrillWrap" class="mt ${q.method === 'nodrill' ? '' : 'hidden'}">
+          <label class="field"><span>무타공 설치비 (기본 설치비 대신 적용, 타공비 없음)</span>
+            <input class="input money" id="noDrillAmount" value="${moneyVal(q.noDrillAmount || s.noDrillPrice)}"></label>
+          <p class="small" id="noDrillWarn" style="color:var(--red)"></p>
         </div>
         <label class="check mt"><input type="checkbox" id="reinforce" ${q.reinforce ? 'checked' : ''}> 벽체 보강 필요 (별도 견적)</label>
         <div id="reinforceWrap" class="${q.reinforce ? '' : 'hidden'}">
@@ -127,6 +132,11 @@ const QuoteView = {
     this.update();
   },
 
+  toggleCustomBase() {
+    const q = this.q, z = Store.settings.sizes.find(x => x.id === q.sizeId);
+    $('#customBaseWrap').classList.toggle('hidden', q.method === 'nodrill' || z?.price != null);
+  },
+
   renderCustom() {
     const box = $('#customList');
     box.innerHTML = this.q.custom.map((c, i) => `
@@ -146,13 +156,16 @@ const QuoteView = {
       if (t.dataset.size) {
         q.sizeId = t.dataset.size;
         $$('[data-size]', el).forEach(b => b.classList.toggle('on', b === t));
-        $('#customBaseWrap').classList.toggle('hidden', s.sizes.find(z => z.id === q.sizeId)?.price != null);
+        this.toggleCustomBase();
       } else if (t.dataset.wall) {
         q.wallId = t.dataset.wall;
         $$('[data-wall]', el).forEach(b => b.classList.toggle('on', b === t));
       } else if (t.dataset.method) {
         q.method = t.dataset.method;
         $$('[data-method]', el).forEach(b => b.classList.toggle('on', b === t));
+        $('#noDrillWrap').classList.toggle('hidden', q.method !== 'nodrill');
+        this.toggleCustomBase();
+        if (q.method === 'nodrill' && !num(q.noDrillAmount)) { q.noDrillAmount = num(s.noDrillPrice); $('#noDrillAmount').value = moneyVal(q.noDrillAmount); }
       } else if (t.dataset.step) {
         const id = t.dataset.step;
         q.qty[id] = Math.max(0, num(q.qty[id]) + Number(t.dataset.d));
@@ -183,6 +196,7 @@ const QuoteView = {
         c[t.dataset.k] = t.dataset.k === 'amount' ? num(t.value) : t.value;
       } else if (t.id === 'customBase') q.customBase = num(t.value);
       else if (t.id === 'reinforceAmount') q.reinforceAmount = num(t.value);
+      else if (t.id === 'noDrillAmount') q.noDrillAmount = num(t.value);
       else if (t.id === 'reinforce') { q.reinforce = t.checked; $('#reinforceWrap').classList.toggle('hidden', !t.checked); }
       else if (['tvModel', 'visitDate', 'visitTime', 'status', 'conditions', 'memo', 'bracketSource'].includes(t.id)) q[t.id] = t.value;
       else return;
@@ -194,6 +208,10 @@ const QuoteView = {
   update() {
     const r = calcQuote(this.q);
     const s = Store.settings;
+    const warn = $('#noDrillWarn');
+    if (warn) warn.textContent = this.q.method === 'nodrill' && num(this.q.noDrillAmount) && num(this.q.noDrillAmount) < num(s.noDrillPrice) ? `무타공 시작 가격(${won(s.noDrillPrice)})보다 낮습니다` : '';
+    const wallBox = $('[data-wall]')?.parentElement;
+    if (wallBox) wallBox.style.opacity = this.q.method === 'nodrill' ? '.45' : '';
     const rows = r.lines.filter(l => !(l.hideZero && !l.amount)).map(l => `
       <tr><td>${esc(l.name)}${l.qty > 1 ? ` × ${l.qty}` : ''}</td><td>${won(l.amount)}</td></tr>`).join('');
     let tail = '';
@@ -218,7 +236,7 @@ const QuoteView = {
     const q = this.q;
     const r = calcQuote(q);
     const size = Store.settings.sizes.find(z => z.id === q.sizeId);
-    if (size && size.price == null && !num(q.customBase)) { toast('86인치 이상은 별도 견적 금액을 입력해 주세요'); $('#customBase')?.focus(); return; }
+    if (q.method !== 'nodrill' && size && size.price == null && !num(q.customBase)) { toast('86인치 이상은 별도 견적 금액을 입력해 주세요'); $('#customBase')?.focus(); return; }
     if (!q.no) q.no = Store.nextQuoteNo(q.date || ymd());
     q.total = r.total;
     q.lines = r.lines.filter(l => !(l.hideZero && !l.amount));

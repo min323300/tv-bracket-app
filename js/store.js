@@ -19,7 +19,7 @@ function defaultSettings() {
       { id: 'partition', name: '가벽', price: 10000 },
       { id: 'gypsum', name: '석고보드', price: 10000 }
     ],
-    noDrillPrice: 30000,
+    noDrillPrice: 200000, // 무타공 설치비 시작 가격 (기본 설치비 대신 적용)
     extras: [
       { id: 'cable', name: '전선 정리', price: 10000 },
       { id: 'settop', name: '셋톱박스 숨김 설치', price: 10000 },
@@ -56,6 +56,7 @@ const Store = {
     d.ledger = Array.isArray(d.ledger) ? d.ledger : [];
     d.expenses = Array.isArray(d.expenses) ? d.expenses : [];
     d.meta = Object.assign(base.meta, d.meta || {});
+    if (d.settings.noDrillPrice === 30000) d.settings.noDrillPrice = 200000; // 예전 임시값 교체
     return d;
   },
 
@@ -131,7 +132,7 @@ function newQuote() {
     id: '', no: '', date: ymd(), status: '상담중',
     customer: { name: '', phone: '', address: '' },
     sizeId: 's55', customBase: 0, tvModel: '',
-    wallId: 'concrete', method: 'drill',
+    wallId: 'concrete', method: 'drill', noDrillAmount: 0,
     reinforce: false, reinforceAmount: 0,
     qty: {},
     bracket: 0, bracketSource: '', removal: 0, travel: 0,
@@ -144,15 +145,19 @@ function newQuote() {
 function calcQuote(q, s = Store.settings) {
   const lines = [];
   const size = s.sizes.find(x => x.id === q.sizeId) || s.sizes[0];
-  const base = size.price == null ? num(q.customBase) : num(size.price);
-  lines.push({ name: `기본 설치비 (${size.label}${size.price == null ? ', 별도견적' : ''})`, qty: 1, unit: base, amount: base });
-
   const wall = s.walls.find(w => w.id === q.wallId);
-  // 벽체 추가비는 한 가지만 선택되므로 가벽·석고보드 중복 부과가 생기지 않습니다.
-  if (wall) {
-    lines.push({ name: `${wall.name} 타공${num(wall.price) ? '' : ' (기본 포함)'}`, qty: 1, unit: num(wall.price), amount: num(wall.price), hideZero: true });
+  if (q.method === 'nodrill') {
+    // 무타공: 기본 설치비 대신 무타공 설치비(시작 가격부터, 견적마다 조정 가능). 타공비 없음.
+    const nd = num(q.noDrillAmount) || num(s.noDrillPrice);
+    lines.push({ name: `무타공 설치비 (${size.label})`, qty: 1, unit: nd, amount: nd });
+  } else {
+    const base = size.price == null ? num(q.customBase) : num(size.price);
+    lines.push({ name: `기본 설치비 (${size.label}${size.price == null ? ', 별도견적' : ''})`, qty: 1, unit: base, amount: base });
+    // 벽체 추가비는 한 가지만 선택되므로 가벽·석고보드 중복 부과가 생기지 않습니다.
+    if (wall) {
+      lines.push({ name: `${wall.name} 타공${num(wall.price) ? '' : ' (기본 포함)'}`, qty: 1, unit: num(wall.price), amount: num(wall.price), hideZero: true });
+    }
   }
-  if (q.method === 'nodrill') lines.push({ name: '무타공 공법', qty: 1, unit: num(s.noDrillPrice), amount: num(s.noDrillPrice) });
   if (q.reinforce && num(q.reinforceAmount)) lines.push({ name: '벽체 보강 (별도견적)', qty: 1, unit: num(q.reinforceAmount), amount: num(q.reinforceAmount) });
 
   s.extras.forEach(x => {

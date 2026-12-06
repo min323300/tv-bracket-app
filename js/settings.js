@@ -29,7 +29,7 @@ const SettingsView = {
       <section class="card">
         <h2>벽체 · 공법 단가</h2>
         ${s.walls.map((w, i) => `<div class="money-row"><span>${esc(w.name)}</span><input class="input money" data-wall-price="${i}" value="${moneyVal(w.price)}" placeholder="0 (기본 포함)"></div>`).join('')}
-        <div class="money-row"><span>무타공 공법 추가금</span><input class="input money" id="noDrill" value="${moneyVal(s.noDrillPrice)}"></div>
+        <div class="money-row"><span>무타공 설치비 시작 가격<br><small class="muted">기본 설치비 대신 적용</small></span><input class="input money" id="noDrill" value="${moneyVal(s.noDrillPrice)}"></div>
       </section>
 
       <section class="card">
