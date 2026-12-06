@@ -35,7 +35,7 @@ const WorkLog = {
         <button class="btn ${!q.workStart ? 'primary' : ''}" id="wkStart">▶ 시공 시작<br><small>${this.timeOnly(q.workStart)}</small></button>
         <button class="btn ${running ? 'primary' : ''}" id="wkEnd" ${q.workStart ? '' : 'disabled'}>■ 시공 종료<br><small>${this.timeOnly(q.workEnd)}</small></button>
       </div>
-      <div class="grid2 mt">
+      <div class="mt">
         <label class="field"><span>시작 (직접 입력)</span><input class="input" type="datetime-local" id="wkS" value="${esc(q.workStart || '')}"></label>
         <label class="field"><span>종료 (직접 입력)</span><input class="input" type="datetime-local" id="wkE" value="${esc(q.workEnd || '')}"></label>
       </div>
