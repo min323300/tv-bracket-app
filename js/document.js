@@ -34,7 +34,9 @@ const DocView = {
           <button class="btn danger" data-act="del">🗑️ 삭제</button>
         </div>
         <p class="small muted">PDF 저장: 인쇄 화면에서 프린터를 "PDF로 저장"으로 선택하세요.</p>
-      </div>`;
+      </div>
+      <section class="card no-print" id="photoBox"></section>`;
+    Photos.renderSection($('#photoBox'), q);
 
     $('#docStatus').onchange = e => {
       q.status = e.target.value;
@@ -43,6 +45,14 @@ const DocView = {
       Store.upsert('quotes', q);
       toast(`상태: ${q.status}`);
       this.render(el, id);
+      if (q.status === '시공완료') {
+        Photos.count(q.id).then(c => {
+          if (c < PHOTO_MIN) {
+            toast(`시공 사진을 ${PHOTO_MIN}장 이상 찍어 주세요 (현재 ${c}장)`);
+            $('#photoBox')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        }).catch(() => {});
+      }
     };
     $('#docMode').onclick = e => {
       const b = e.target.closest('[data-m]'); if (!b) return;
@@ -63,6 +73,7 @@ const DocView = {
       if (act === 'del') {
         if (await confirmBox(`견적 ${q.no} (${q.customer.name || '고객명 없음'})을 삭제할까요?`)) {
           Store.remove('quotes', q.id);
+          Photos.removeAll(q.id).catch(() => {});
           toast('삭제했습니다');
           location.hash = '#customers';
         }

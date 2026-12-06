@@ -85,7 +85,7 @@ const SettingsView = {
 
       <section class="card">
         <h2>데이터 백업 · 복원</h2>
-        <p class="small muted">백업 파일에는 고객 개인정보가 들어 있습니다. GitHub 저장소에 올리지 마세요.</p>
+        <p class="small muted">백업 파일에는 고객 개인정보가 들어 있습니다. GitHub 저장소에 올리지 마세요. 시공 사진은 이 기기에만 저장되며 백업 파일에 들어가지 않으니, 견적서 화면의 "사진 한꺼번에 저장"으로 따로 보관하세요.</p>
         <div class="btn-col">
           <button class="btn" id="backupBtn">⬇️ JSON 백업 파일 저장</button>
           <label class="btn">⬆️ 백업 파일로 복원<input type="file" accept="application/json,.json" id="restoreFile" hidden></label>
