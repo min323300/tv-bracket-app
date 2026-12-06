@@ -29,6 +29,7 @@ function defaultSettings() {
     validDays: 14,
     footerNote: '· 본 견적은 발행일로부터 14일간 유효합니다.\n· 현장 벽체 상태에 따라 보강 공사가 필요한 경우 별도 견적이 적용될 수 있습니다.\n· 설치 후 1년간 브라켓 처짐·이탈 무상 A/S',
     defaultConditions: '',
+    workers: ['본인'], // 시공자 (직원·하청 업체 추가)
     sources: ['당근', '네이버', '이삿짐센터', '유통업체', '지인 소개', '기타'], // 고객 유입 경로
     alarm: { orangeHours: 3, redMinutes: 60, on: true },
     sheet: { url: '', token: '', auto: true }
@@ -59,6 +60,7 @@ const Store = {
     d.expenses = Array.isArray(d.expenses) ? d.expenses : [];
     d.meta = Object.assign(base.meta, d.meta || {});
     if (d.settings.noDrillPrice === 30000) d.settings.noDrillPrice = 200000; // 예전 임시값 교체
+    if (!Array.isArray(d.settings.workers)) d.settings.workers = defaultSettings().workers;
     if (!Array.isArray(d.settings.sources)) d.settings.sources = defaultSettings().sources;
     d.settings.alarm = Object.assign(defaultSettings().alarm, d.settings.alarm || {});
     if (!d.meta.wallPrice2) { // 가벽·석고보드 10,000 → 20,000 (사용자 요청, 1회만)

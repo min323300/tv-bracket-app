@@ -33,6 +33,12 @@ const SettingsView = {
       </section>
 
       <section class="card">
+        <h2>시공자 (본인 · 직원 · 하청 업체)</h2>
+        <div id="wkList"></div>
+        <button class="btn sm" id="addWk">+ 시공자 추가</button>
+      </section>
+
+      <section class="card">
         <h2>문의 경로</h2>
         <div id="srcList"></div>
         <button class="btn sm" id="addSrc">+ 경로 추가</button>
@@ -102,6 +108,7 @@ const SettingsView = {
     bindMoneyInputs(el);
     this.renderExtras();
     this.renderSources();
+    this.renderWorkers();
     this.bind(el);
   },
 
@@ -109,6 +116,15 @@ const SettingsView = {
   touch() {
     Store.data.meta.settingsAt = new Date().toISOString();
     Store.save();
+  },
+
+  renderWorkers() {
+    const s = Store.settings, box = $('#wkList');
+    box.innerHTML = s.workers.map((x, i) => `
+      <div class="row" style="margin-bottom:8px">
+        <input class="input" data-wk-name="${i}" value="${esc(x)}" style="flex:1">
+        <button class="btn sm ghost" data-wk-del="${i}" aria-label="삭제">✕</button>
+      </div>`).join('');
   },
 
   renderSources() {
@@ -143,6 +159,7 @@ const SettingsView = {
       else if (d.wallPrice != null) s.walls[d.wallPrice].price = num(x.value);
       else if (d.extraName != null) s.extras[d.extraName].name = x.value;
       else if (d.srcName != null) s.sources[d.srcName] = x.value.trim();
+      else if (d.wkName != null) s.workers[d.wkName] = x.value.trim();
       else if (d.extraPrice != null) s.extras[d.extraPrice].price = num(x.value);
       else if (x.id === 'noDrill') s.noDrillPrice = num(x.value);
       else if (x.name === 'vat') s.vatMode = x.value;
@@ -161,7 +178,14 @@ const SettingsView = {
 
     el.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.id === 'addSrc') {
+      if (b.id === 'addWk') {
+        s.workers.push('직원'); this.touch(); this.renderWorkers();
+        $(`[data-wk-name="${s.workers.length - 1}"]`).select();
+      } else if (b.dataset.wkDel != null) {
+        if (await confirmBox(`"${s.workers[b.dataset.wkDel]}"을(를) 시공자 목록에서 뺄까요? (지난 기록은 그대로 남습니다)`)) {
+          s.workers.splice(b.dataset.wkDel, 1); this.touch(); this.renderWorkers();
+        }
+      } else if (b.id === 'addSrc') {
         s.sources.push('새 경로'); this.touch(); this.renderSources();
         $(`[data-src-name="${s.sources.length - 1}"]`).select();
       } else if (b.dataset.srcDel != null) {

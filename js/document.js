@@ -35,7 +35,12 @@ const DocView = {
         </div>
         <p class="small muted">PDF 저장: 인쇄 화면에서 프린터를 "PDF로 저장"으로 선택하세요.</p>
       </div>
+      <section class="card no-print" id="workBox"></section>
       <section class="card no-print" id="photoBox"></section>`;
+    WorkLog.renderSection($('#workBox'), q, () => {
+      this.render(el, id);
+      Photos.count(q.id).then(c => { if (c < PHOTO_MIN) { toast(`시공 사진을 ${PHOTO_MIN}장 이상 찍어 주세요 (현재 ${c}장)`); $('#photoBox')?.scrollIntoView({ behavior: 'smooth' }); } }).catch(() => {});
+    });
     Photos.renderSection($('#photoBox'), q);
 
     $('#docStatus').onchange = e => {

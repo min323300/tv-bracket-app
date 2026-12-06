@@ -8,10 +8,12 @@ function quoteItem(q, opts = {}) {
     <div class="top"><span class="badge s-${q.status}">${q.status}</span>
       ${lb ? `<span class="badge ub-${lv}">${lb}</span>` : ''}
       ${q.source ? `<span class="badge src">${esc(q.source)}</span>` : ''}
+      ${q.workStart && !q.workEnd ? '<span class="badge ub-red">시공 중</span>' : ''}
       <b>${esc(q.customer.name || '이름 없음')}</b>
       <span class="amt">${won(q.total)}</span></div>
     <div class="meta">${esc(q.no)} · ${esc(q.calc?.sizeLabel || '')}${q.method === 'nodrill' ? ' · 무타공' : ''}
       ${q.visitDate ? ` · 📅 ${fmtDate(q.visitDate)} ${esc(q.visitTime || '')}` : ''}
+      ${q.worker || WorkLog.minutes(q) != null ? `<br>👷 ${esc(q.worker || '시공자 미입력')}${WorkLog.minutes(q) != null ? ' · ⏱ ' + WorkLog.fmt(WorkLog.minutes(q)) : ''}` : ''}
       ${opts.showAddr && q.customer.address ? `<br>📍 ${esc(q.customer.address)}` : ''}</div>
   </a>`;
   if (!opts.actions || q.status === '취소' || q.status === '시공완료') return a;

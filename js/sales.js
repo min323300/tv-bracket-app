@@ -50,6 +50,7 @@ const SalesView = {
     const led = Store.list('ledger').filter(x => inR(x.date));
     const bracketSales = led.filter(x => x.kind === 'sell').reduce((a, x) => a + num(x.qty) * num(x.unit), 0);
     const purchase = led.filter(x => x.kind === 'buy').reduce((a, x) => a + num(x.qty) * num(x.unit), 0);
+    const subPay = Store.list('quotes').filter(q => q.status === '시공완료' && inR(q.doneDate || q.visitDate || q.date)).reduce((a, q) => a + num(q.subPay), 0);
     const exps = Store.list('expenses').filter(x => inR(x.date));
     const byCat = {};
     EXPENSE_CATS.forEach(c => byCat[c] = 0);
@@ -60,7 +61,7 @@ const SalesView = {
     return {
       done, count: done.length, install, bracketSales, revenue, purchase, byCat, expTotal, vat,
       avg: done.length ? Math.round(install / done.length) : 0,
-      profit: revenue - vat - purchase - expTotal
+      subPay, profit: revenue - vat - purchase - expTotal - subPay
     };
   },
 
@@ -86,6 +87,7 @@ const SalesView = {
           <tr><td>시공 매출</td><td>${won(m.install)}</td></tr>
           <tr><td>중고·신품 브라켓 판매</td><td>${won(m.bracketSales)}</td></tr>
           ${m.vat ? `<tr class="disc"><td>부가세 (납부 예정)</td><td>-${won(m.vat)}</td></tr>` : ''}
+          ${m.subPay ? `<tr class="disc"><td>하청 지급</td><td>-${won(m.subPay)}</td></tr>` : ''}
           <tr class="disc"><td>브라켓 매입</td><td>-${won(m.purchase)}</td></tr>
           ${EXPENSE_CATS.map(c => `<tr class="disc"><td>${c}</td><td>-${won(m.byCat[c])}</td></tr>`).join('')}
           <tr class="total"><td>예상 수익</td><td>${won(m.profit)}</td></tr>
@@ -94,6 +96,10 @@ const SalesView = {
       <section class="card">
         <h2>매출 추이</h2>
         <canvas class="chart" id="salesChart"></canvas>
+      </section>
+      <section class="card">
+        <h2>시공 시간 · 시공자별 (${r.label})</h2>
+        ${WorkLog.statsHtml(m.done)}
       </section>
       <section class="card">
         <h2>문의 경로별 (${r.label})</h2>
@@ -346,12 +352,12 @@ const SalesView = {
     };
     let head, rows;
     if (kind === 'quotes') {
-      head = ['견적번호', '작성일', '상태', '문의경로', '고객명', '연락처', '주소', 'TV크기', '모델명', '벽체', '공법', '방문일', '방문시간', '시공완료일', '할인', '부가세', '총액', '항목내역', '특이사항', '메모'];
+      head = ['견적번호', '작성일', '상태', '문의경로', '고객명', '연락처', '주소', 'TV크기', '모델명', '벽체', '공법', '방문일', '방문시간', '시공완료일', '할인', '부가세', '총액', '항목내역', '특이사항', '메모', '시공자', '시공시작', '시공종료', '소요(분)', '하청지급액'];
       rows = Store.list('quotes').sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(q => [
         q.no, q.date, q.status, q.source || '', q.customer.name, fmtPhone(q.customer.phone), q.customer.address, q.calc?.sizeLabel, q.tvModel,
         q.calc?.wallName, q.method === 'nodrill' ? '무타공' : '타공', q.visitDate, q.visitTime, q.doneDate || '',
         q.calc?.discount || 0, q.calc?.vat || 0, q.total, (q.lines || []).map(l => `${l.name}${l.qty > 1 ? 'x' + l.qty : ''} ${l.amount}`).join(' / '),
-        q.conditions, q.memo]);
+        q.conditions, q.memo, q.worker || '', (q.workStart || '').replace('T', ' '), (q.workEnd || '').replace('T', ' '), WorkLog.minutes(q) ?? '', q.subPay || '']);
     } else if (kind === 'ledger') {
       head = ['날짜', '구분', '상태', '품목', '거래처', '수량', '단가', '금액', '메모'];
       rows = Store.list('ledger').sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(x => [
