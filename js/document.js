@@ -202,11 +202,47 @@ const DocView = {
     return new File([blob], `quote_${q.no}.jpg`, { type: 'image/jpeg', lastModified: Date.now() });
   },
 
-  /* 이미지 파일만 공유 (문구를 같이 넣으면 카카오톡이 "지원하지 않는 파일 형식"으로 거부함)
+  /* 휴대폰인지 (PC의 윈도우 공유 창은 카톡으로 잘 안 넘어가고 멈추는 경우가 많음) */
+  isMobile() {
+    if (navigator.userAgentData && typeof navigator.userAgentData.mobile === 'boolean') return navigator.userAgentData.mobile;
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  },
+
+  /* PC: 이미지를 클립보드에 복사 → PC 카톡 채팅창에 Ctrl+V. 안 되면 파일 저장 */
+  async pcCopyImage(q, blob) {
+    try {
+      const png = await new Promise((res, rej) => {
+        const img = new Image();
+        img.onload = () => {
+          const cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+          cv.getContext('2d').drawImage(img, 0, 0); URL.revokeObjectURL(img.src);
+          cv.toBlob(b => b ? res(b) : rej(new Error('png')), 'image/png');
+        };
+        img.onerror = rej; img.src = URL.createObjectURL(blob);
+      });
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+      this.markSent(q);
+      toast('견적서 이미지를 복사했습니다. PC 카톡 채팅창에서 Ctrl+V 하세요');
+      return true;
+    } catch {
+      downloadBlob(blob, this.imageFile(blob, q).name);
+      await copyText(this.text(q)).catch(() => {});
+      toast('이미지를 저장하고 견적 문구를 복사했습니다');
+      return true;
+    }
+  },
+
+  /* 휴대폰: 이미지 파일만 공유 (문구를 같이 넣으면 카카오톡이 "지원하지 않는 파일 형식"으로 거부함)
      → 문구는 클립보드에 복사해 두어 채팅창에 붙여넣을 수 있게 함 */
   async shareImage(q, blob) {
     const file = this.imageFile(blob, q);
-    if (!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] }))) return false;
+    if (!this.isMobile()) return this.pcCopyImage(q, blob);
+    if (!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] }))) {
+      downloadBlob(blob, file.name);
+      await copyText(this.text(q)).catch(() => {});
+      toast('공유가 안 되는 브라우저라 사진으로 저장하고 문구를 복사했습니다');
+      return true;
+    }
     try { await copyText(this.text(q)); } catch { /* 무시 */ }
     try {
       await navigator.share({ files: [file] });
@@ -227,15 +263,15 @@ const DocView = {
     } catch (e) { toast('캡처 실패: ' + e.message); return; }
     const file = this.imageFile(blob, q);
     const url = URL.createObjectURL(blob);
-    const canShareFile = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+    const mobile = this.isMobile();
     openModal(`
       <h2>📸 견적서 캡처</h2>
       <div class="btn-col" style="margin-bottom:12px">
-        ${canShareFile ? '<button class="btn primary" data-c="share">📤 카톡 · 당근으로 보내기</button>' : ''}
-        <button class="btn ${canShareFile ? '' : 'primary'}" data-c="save">⬇️ 사진으로 저장</button>
+        <button class="btn primary" data-c="share">${mobile ? '📤 카톡 · 당근으로 보내기' : '📋 이미지 복사 (PC 카톡에 Ctrl+V)'}</button>
+        <button class="btn" data-c="save">⬇️ ${mobile ? '사진으로 저장' : '이미지 파일로 저장'}</button>
       </div>
       <img src="${url}" alt="견적서 이미지" style="width:100%;border:1px solid var(--line);border-radius:12px">
-      <p class="small muted">이미지를 길게 눌러 "이미지 저장"을 해도 됩니다.</p>
+      <p class="small muted">${mobile ? '이미지를 길게 눌러 "이미지 저장"을 해도 됩니다.' : 'PC에서는 이미지를 복사해 PC 카카오톡 채팅창에 붙여넣으세요.'}</p>
       <button class="btn block" data-c="close">닫기</button>`, sheet => {
       sheet.onclick = async e => {
         const c = e.target.closest('[data-c]')?.dataset.c; if (!c) return;
