@@ -4,7 +4,7 @@ function custKey(q) { return phoneKey(q.customer?.phone) || 'n:' + (q.customer?.
 function quoteItem(q, opts = {}) {
   const lv = q.visitDate ? Alarm.level(q) : '';
   const lb = lv ? Alarm.label(q) : '';
-  return `<a class="item ${lv ? 'u-' + lv : ''}" href="#doc/${q.id}">
+  const a = `<a class="item ${lv ? 'u-' + lv : ''}" href="#doc/${q.id}">
     <div class="top"><span class="badge s-${q.status}">${q.status}</span>
       ${lb ? `<span class="badge ub-${lv}">${lb}</span>` : ''}
       <b>${esc(q.customer.name || '이름 없음')}</b>
@@ -13,6 +13,30 @@ function quoteItem(q, opts = {}) {
       ${q.visitDate ? ` · 📅 ${fmtDate(q.visitDate)} ${esc(q.visitTime || '')}` : ''}
       ${opts.showAddr && q.customer.address ? `<br>📍 ${esc(q.customer.address)}` : ''}</div>
   </a>`;
+  if (!opts.actions || q.status === '취소' || q.status === '시공완료') return a;
+  return `<div class="item-wrap">${a}
+    <div class="item-actions">
+      <a class="btn sm" href="#quote/${q.id}">✏️ 수정</a>
+      <button type="button" class="btn sm danger" data-cancel="${q.id}">✕ 예약 취소</button>
+    </div></div>`;
+}
+
+/* 예약 취소: 확인 후 상태를 '취소'로 → 달력·알람에서 빠짐 */
+async function cancelBooking(id, after) {
+  const q = Store.get('quotes', id);
+  if (!q) return;
+  if (!(await confirmBox(`${q.customer.name || '고객'} 님 ${q.visitDate ? fmtDate(q.visitDate) + ' ' + (q.visitTime || '') : ''} 예약을 취소할까요?\n(견적은 '취소' 상태로 남고, 필요하면 견적서 화면에서 상태를 다시 바꿀 수 있습니다)`))) return;
+  q.status = '취소';
+  delete q.doneDate;
+  Store.upsert('quotes', q);
+  toast('예약을 취소했습니다');
+  after && after();
+}
+function bindCancel(root, after) {
+  root.addEventListener('click', e => {
+    const id = e.target.closest('[data-cancel]')?.dataset.cancel;
+    if (id) { e.preventDefault(); cancelBooking(id, after); }
+  });
 }
 
 const CustomersView = {
@@ -142,6 +166,7 @@ const ScheduleView = {
     $('#calPrev').onclick = () => { this.month.setMonth(this.month.getMonth() - 1); this.draw(); };
     $('#calNext').onclick = () => { this.month.setMonth(this.month.getMonth() + 1); this.draw(); };
     $('#calToday').onclick = () => { this.month = new Date(today.getFullYear(), today.getMonth(), 1); this.selected = ymd(today); this.draw(); };
+    bindCancel(el, () => this.draw());
     $('#cal').onclick = e => {
       const d = e.target.closest('[data-d]')?.dataset.d; if (!d) return;
       this.selected = d; this.draw();
@@ -176,8 +201,8 @@ const ScheduleView = {
     $('#cal').innerHTML = html;
     const sel = byDay[this.selected] || [];
     $('#dayTitle').textContent = `${fmtDate(this.selected)} 일정 ${sel.length}건`;
-    $('#dayList').innerHTML = sel.length ? sel.map(q => quoteItem(q, { showAddr: true })).join('') : '<div class="empty">일정이 없습니다.</div>';
+    $('#dayList').innerHTML = sel.length ? sel.map(q => quoteItem(q, { showAddr: true, actions: true })).join('') : '<div class="empty">일정이 없습니다.</div>';
     const up = evs.filter(q => q.visitDate >= todayStr && q.status !== '시공완료').slice(0, 10);
-    $('#upcoming').innerHTML = up.length ? up.map(q => quoteItem(q, { showAddr: true })).join('') : '<div class="empty">예정된 방문이 없습니다.</div>';
+    $('#upcoming').innerHTML = up.length ? up.map(q => quoteItem(q, { showAddr: true, actions: true })).join('') : '<div class="empty">예정된 방문이 없습니다.</div>';
   }
 };

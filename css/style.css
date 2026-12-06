@@ -321,6 +321,12 @@ textarea.input { min-height: 84px; resize: vertical; }
 .ph-del { position: absolute; right: 4px; top: 4px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 15px; cursor: pointer; }
 .ph-tag { position: absolute; left: 4px; right: 4px; bottom: 4px; border: 0; border-radius: 8px; background: rgba(249,115,22,.92); color: #fff; font-size: 12px; font-weight: 700; padding: 4px 0; cursor: pointer; }
 
+
+/* ---------- 일정 수정·취소 버튼 ---------- */
+.item-wrap { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.item-wrap .item { border: 0; border-radius: 0; }
+.item-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; padding: 0 10px 10px; }
+
 /* ---------- PC ---------- */
 @media (min-width: 900px) {
   body { font-size: 16px; }

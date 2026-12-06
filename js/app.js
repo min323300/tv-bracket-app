@@ -1,5 +1,5 @@
 /* 앱 시작 · 화면 이동 · 홈 화면 */
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.2.1';
 
 const App = {
   installEvt: null,
@@ -65,7 +65,7 @@ const App = {
       ${draftTotal ? `<a class="item" href="#quote" style="margin-bottom:12px">📝 작성 중인 견적 이어서 하기 · <b>${won(draftTotal)}</b></a>` : ''}
       <section class="card">
         <h2>오늘 일정 · ${fmtDate(today)}</h2>
-        <div class="list">${todays.length ? todays.map(q => quoteItem(q, { showAddr: true })).join('') : '<div class="empty">오늘 방문 일정이 없습니다.</div>'}</div>
+        <div class="list">${todays.length ? todays.map(q => quoteItem(q, { showAddr: true, actions: true })).join('') : '<div class="empty">오늘 방문 일정이 없습니다.</div>'}</div>
       </section>
       <section class="card">
         <h2>이번 달</h2>
@@ -85,6 +85,7 @@ const App = {
         <button class="btn primary block" id="installBtn">📲 앱 설치하기</button>
       </section>
       ${!Sync.configured() ? `<section class="card"><h2>구글 시트 연결</h2><p class="small muted">시트를 연결하면 휴대폰과 PC에서 같은 데이터를 쓰고, 기기를 잃어버려도 데이터가 남습니다.</p><a class="btn block" href="#settings">설정에서 연결하기</a></section>` : ''}`;
+    bindCancel(el, () => this.render());
     $('#newQuoteBtn').onclick = () => { if (draft && draft.id) QuoteView.clearDraft(); };
     const ib = $('#installBtn');
     if (ib) ib.onclick = async () => {

@@ -63,7 +63,7 @@ function closeModal() {
 }
 function confirmBox(msg) {
   return new Promise(resolve => {
-    openModal(`<h2>확인</h2><p>${esc(msg)}</p>
+    openModal(`<h2>확인</h2><p style="white-space:pre-wrap">${esc(msg)}</p>
       <div class="grid2 mt"><button class="btn" data-a="no">취소</button><button class="btn primary" data-a="yes">확인</button></div>`,
       sheet => {
         sheet.onclick = e => {
