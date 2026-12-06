@@ -78,6 +78,8 @@ const SettingsView = {
           <button class="btn" id="sheetTest">연결 테스트</button>
           <button class="btn primary" id="sheetSync">지금 동기화</button>
         </div>
+        <button class="btn block mt" id="sheetLink">📲 휴대폰·다른 기기 연결 링크 보내기</button>
+        <p class="small muted">연결 정보는 기기마다 따로 저장됩니다. 이 버튼으로 링크를 카톡 "나와의 채팅"에 보내고, 휴대폰에서 그 링크를 누르면 자동으로 연결됩니다. (링크에 비밀 키가 들어 있으니 다른 사람에게는 보내지 마세요)</p>
         <p class="small muted" id="sheetInfo">${Store.data.meta.lastSync ? '마지막 동기화: ' + new Date(Store.data.meta.lastSync).toLocaleString('ko-KR') : '아직 동기화하지 않았습니다.'}</p>
       </section>
 
@@ -153,6 +155,13 @@ const SettingsView = {
         }
       } else if (b.id === 'logoDel') {
         s.company.logo = ''; this.touch(); this.render(el);
+      } else if (b.id === 'sheetLink') {
+        if (!Sync.configured()) { toast('웹앱 주소와 비밀 키를 먼저 입력하세요'); return; }
+        const code = btoa(unescape(encodeURIComponent(JSON.stringify({ u: s.sheet.url, t: s.sheet.token }))));
+        const link = location.origin + location.pathname + '#connect/' + code;
+        await copyText(link);
+        if (navigator.share) { try { await navigator.share({ text: 'TV견적 앱 구글시트 연결 링크 (휴대폰에서 누르세요)\n' + link }); } catch { /* 취소 */ } }
+        toast('연결 링크를 복사했습니다. 나와의 채팅에 붙여넣어 휴대폰에서 누르세요');
       } else if (b.id === 'notifyPerm') {
         Alarm.requestPermission();
       } else if (b.id === 'alarmTest') {

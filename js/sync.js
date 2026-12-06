@@ -90,7 +90,8 @@ const Sync = {
   updatePill(state) {
     const b = $('#syncBtn');
     if (!b) return;
-    if (!this.configured()) { b.hidden = true; return; }
+    if (!this.configured()) { b.hidden = false; b.className = 'sync-pill err'; b.textContent = '시트 미연결'; b.onclick = () => { location.hash = '#settings'; }; return; }
+    b.onclick = () => this.run(true);
     b.hidden = false;
     b.className = 'sync-pill';
     if (state === 'busy') { b.textContent = '동기화 중…'; return; }

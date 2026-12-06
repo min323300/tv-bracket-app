@@ -1,5 +1,5 @@
 /* 앱 시작 · 화면 이동 · 홈 화면 */
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.1.1';
 
 const App = {
   installEvt: null,
@@ -16,6 +16,7 @@ const App = {
   },
 
   render() {
+    if (location.hash.startsWith('#connect/')) return this.connect(location.hash.slice(9));
     const [name, ...rest] = (location.hash.slice(1) || 'home').split('/');
     const arg = rest.length ? decodeURIComponent(rest.join('/')) : '';
     const r = this.routes[name] || this.routes.home;
@@ -28,6 +29,25 @@ const App = {
     r.render(fresh, arg);
     window.scrollTo(0, 0);
     Sync.updatePill();
+  },
+
+  /* 연결 링크로 들어오면 구글 시트 연결 정보를 이 기기에 저장하고 바로 동기화 */
+  async connect(code) {
+    try {
+      const j = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(code)))));
+      if (!j.u || !j.t) throw new Error();
+      Store.settings.sheet.url = j.u;
+      Store.settings.sheet.token = j.t;
+      Store.save(false);
+      history.replaceState(null, '', location.pathname + '#home');
+      this.render();
+      toast('구글 시트에 연결했습니다. 동기화 중…');
+      await Sync.run(true);
+    } catch {
+      history.replaceState(null, '', location.pathname + '#settings');
+      this.render();
+      toast('연결 링크가 올바르지 않습니다');
+    }
   },
 
   renderHome(el) {
