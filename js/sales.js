@@ -96,6 +96,10 @@ const SalesView = {
         <canvas class="chart" id="salesChart"></canvas>
       </section>
       <section class="card">
+        <h2>문의 경로별 (${r.label})</h2>
+        ${this.sourceTable(r)}
+      </section>
+      <section class="card">
         <h2>이 기간 시공 완료 (${m.count}건)</h2>
         <div class="list">${m.done.length ? m.done.map(q => quoteItem(q)).join('') : '<div class="empty">시공 완료 건이 없습니다.</div>'}</div>
       </section>
@@ -125,6 +129,33 @@ const SalesView = {
       if (c) this.exportCsv(c);
     };
     this.drawChart();
+  },
+
+  /* 경로별: 이 기간에 작성된 견적(문의) 수, 시공완료 수·매출, 전환율 */
+  sourceTable(r) {
+    const inR = d => d && d >= r.s && d < r.e;
+    const qs = Store.list('quotes');
+    const names = [...Store.settings.sources];
+    const rows = {};
+    const row = k => rows[k] = rows[k] || { ask: 0, done: 0, amt: 0 };
+    qs.forEach(q => {
+      const k = q.source || '미입력';
+      if (inR(q.date)) row(k).ask++;
+      if (q.status === '시공완료' && inR(q.doneDate || q.visitDate || q.date)) { row(k).done++; row(k).amt += num(q.total); }
+    });
+    Object.keys(rows).forEach(k => { if (!names.includes(k)) names.push(k); });
+    const list = names.filter(k => rows[k]);
+    if (!list.length) return '<div class="empty">이 기간 문의가 없습니다.</div>';
+    const maxAmt = Math.max(...list.map(k => rows[k].amt), 1);
+    return `<table class="srcs">
+      <tr><th>경로</th><th>문의</th><th>시공</th><th>매출</th></tr>
+      ${list.sort((a, b) => rows[b].amt - rows[a].amt || rows[b].ask - rows[a].ask).map(k => {
+        const x = rows[k], rate = x.ask ? Math.round(x.done / x.ask * 100) : 0;
+        return `<tr><td><b>${esc(k)}</b></td><td>${x.ask}</td><td>${x.done}${x.ask ? `<small> (${rate}%)</small>` : ''}</td>
+          <td>${won(x.amt)}<div class="bar"><i style="width:${Math.round(x.amt / maxAmt * 100)}%"></i></div></td></tr>`;
+      }).join('')}
+    </table>
+    <p class="small muted">문의 = 이 기간에 작성한 견적 수, 시공 = 이 기간 시공완료 수 (괄호는 문의 대비 시공 비율)</p>`;
   },
 
   drawChart() {
@@ -315,9 +346,9 @@ const SalesView = {
     };
     let head, rows;
     if (kind === 'quotes') {
-      head = ['견적번호', '작성일', '상태', '고객명', '연락처', '주소', 'TV크기', '모델명', '벽체', '공법', '방문일', '방문시간', '시공완료일', '할인', '부가세', '총액', '항목내역', '특이사항', '메모'];
+      head = ['견적번호', '작성일', '상태', '문의경로', '고객명', '연락처', '주소', 'TV크기', '모델명', '벽체', '공법', '방문일', '방문시간', '시공완료일', '할인', '부가세', '총액', '항목내역', '특이사항', '메모'];
       rows = Store.list('quotes').sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(q => [
-        q.no, q.date, q.status, q.customer.name, fmtPhone(q.customer.phone), q.customer.address, q.calc?.sizeLabel, q.tvModel,
+        q.no, q.date, q.status, q.source || '', q.customer.name, fmtPhone(q.customer.phone), q.customer.address, q.calc?.sizeLabel, q.tvModel,
         q.calc?.wallName, q.method === 'nodrill' ? '무타공' : '타공', q.visitDate, q.visitTime, q.doneDate || '',
         q.calc?.discount || 0, q.calc?.vat || 0, q.total, (q.lines || []).map(l => `${l.name}${l.qty > 1 ? 'x' + l.qty : ''} ${l.amount}`).join(' / '),
         q.conditions, q.memo]);

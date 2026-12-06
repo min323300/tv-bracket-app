@@ -33,6 +33,12 @@ const SettingsView = {
       </section>
 
       <section class="card">
+        <h2>문의 경로</h2>
+        <div id="srcList"></div>
+        <button class="btn sm" id="addSrc">+ 경로 추가</button>
+      </section>
+
+      <section class="card">
         <h2>추가 시공 항목</h2>
         <div id="extraList"></div>
         <button class="btn sm" id="addExtra">+ 새 시공 항목</button>
@@ -95,6 +101,7 @@ const SettingsView = {
       <p class="small muted" style="text-align:center">TV 브라켓 견적·고객관리 v${APP_VERSION}</p>`;
     bindMoneyInputs(el);
     this.renderExtras();
+    this.renderSources();
     this.bind(el);
   },
 
@@ -102,6 +109,15 @@ const SettingsView = {
   touch() {
     Store.data.meta.settingsAt = new Date().toISOString();
     Store.save();
+  },
+
+  renderSources() {
+    const s = Store.settings, box = $('#srcList');
+    box.innerHTML = s.sources.map((x, i) => `
+      <div class="row" style="margin-bottom:8px">
+        <input class="input" data-src-name="${i}" value="${esc(x)}" style="flex:1">
+        <button class="btn sm ghost" data-src-del="${i}" aria-label="삭제">✕</button>
+      </div>`).join('');
   },
 
   renderExtras() {
@@ -126,6 +142,7 @@ const SettingsView = {
       else if (d.sizePrice != null) s.sizes[d.sizePrice].price = num(x.value);
       else if (d.wallPrice != null) s.walls[d.wallPrice].price = num(x.value);
       else if (d.extraName != null) s.extras[d.extraName].name = x.value;
+      else if (d.srcName != null) s.sources[d.srcName] = x.value.trim();
       else if (d.extraPrice != null) s.extras[d.extraPrice].price = num(x.value);
       else if (x.id === 'noDrill') s.noDrillPrice = num(x.value);
       else if (x.name === 'vat') s.vatMode = x.value;
@@ -144,7 +161,14 @@ const SettingsView = {
 
     el.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.id === 'addExtra') {
+      if (b.id === 'addSrc') {
+        s.sources.push('새 경로'); this.touch(); this.renderSources();
+        $(`[data-src-name="${s.sources.length - 1}"]`).select();
+      } else if (b.dataset.srcDel != null) {
+        if (await confirmBox(`"${s.sources[b.dataset.srcDel]}" 경로를 목록에서 뺄까요? (이미 저장된 견적의 경로는 그대로 남습니다)`)) {
+          s.sources.splice(b.dataset.srcDel, 1); this.touch(); this.renderSources();
+        }
+      } else if (b.id === 'addExtra') {
         s.extras.push({ id: 'x' + uid(), name: '새 항목', price: 10000 });
         this.touch(); this.renderExtras();
         $(`[data-extra-name="${s.extras.length - 1}"]`).select();

@@ -7,6 +7,7 @@ function quoteItem(q, opts = {}) {
   const a = `<a class="item ${lv ? 'u-' + lv : ''}" href="#doc/${q.id}">
     <div class="top"><span class="badge s-${q.status}">${q.status}</span>
       ${lb ? `<span class="badge ub-${lv}">${lb}</span>` : ''}
+      ${q.source ? `<span class="badge src">${esc(q.source)}</span>` : ''}
       <b>${esc(q.customer.name || '이름 없음')}</b>
       <span class="amt">${won(q.total)}</span></div>
     <div class="meta">${esc(q.no)} · ${esc(q.calc?.sizeLabel || '')}${q.method === 'nodrill' ? ' · 무타공' : ''}
@@ -42,11 +43,19 @@ function bindCancel(root, after) {
 const CustomersView = {
   filter: 'all',
   term: '',
+  src: '',
 
   render(el) {
     el.innerHTML = `
       <div class="search">
-        <input class="input" id="custSearch" type="search" placeholder="이름 · 전화번호 · 주소 검색" value="${esc(this.term)}">
+        <div class="row">
+          <input class="input" id="custSearch" type="search" placeholder="이름 · 전화번호 · 주소 검색" value="${esc(this.term)}" style="flex:1.6">
+          <select class="input" id="custSrc" style="flex:1">
+            <option value="">경로 전체</option>
+            ${Store.settings.sources.map(x => `<option ${this.src === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}
+            <option value="__none" ${this.src === '__none' ? 'selected' : ''}>경로 미입력</option>
+          </select>
+        </div>
         <div class="seg mt" id="custSeg">
           <button data-f="all" class="${this.filter === 'all' ? 'on' : ''}">고객별</button>
           ${STATUSES.map(s => `<button data-f="${s}" class="${this.filter === s ? 'on' : ''}">${s}</button>`).join('')}
@@ -54,6 +63,7 @@ const CustomersView = {
       </div>
       <div class="list" id="custList"></div>`;
     $('#custSearch').oninput = e => { this.term = e.target.value; this.renderList(); };
+    $('#custSrc').onchange = e => { this.src = e.target.value; this.renderList(); };
     $('#custSeg').onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       this.filter = b.dataset.f;
@@ -64,6 +74,8 @@ const CustomersView = {
   },
 
   match(q) {
+    if (this.src === '__none' && q.source) return false;
+    if (this.src && this.src !== '__none' && q.source !== this.src) return false;
     const t = this.term.trim().toLowerCase();
     if (!t) return true;
     const digits = t.replace(/\D/g, '');

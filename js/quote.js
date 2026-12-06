@@ -102,6 +102,10 @@ const QuoteView = {
 
       <section class="card">
         <h2>5. 고객 · 일정</h2>
+        <label class="field"><span>문의 경로 (어디서 연락 왔나요?)</span></label>
+        <div class="chips" id="srcChips" style="margin-bottom:12px">
+          ${s.sources.map(x => `<button type="button" class="chip ${q.source === x ? 'on' : ''}" data-src="${esc(x)}" style="min-height:46px"><b>${esc(x)}</b></button>`).join('')}
+        </div>
         <label class="field"><span>고객명</span><input class="input" data-c="name" value="${esc(q.customer.name)}" placeholder="홍길동"></label>
         <label class="field"><span>연락처</span><input class="input" data-c="phone" type="tel" inputmode="tel" value="${esc(q.customer.phone)}" placeholder="010-1234-5678"></label>
         <label class="field"><span>설치 주소</span><input class="input" data-c="address" value="${esc(q.customer.address)}" placeholder="시/구/동, 아파트 동·호수"></label>
@@ -153,7 +157,10 @@ const QuoteView = {
     el.addEventListener('click', e => {
       const t = e.target.closest('button');
       if (!t) return;
-      if (t.dataset.size) {
+      if (t.dataset.src != null) {
+        q.source = q.source === t.dataset.src ? '' : t.dataset.src;
+        $$('[data-src]', el).forEach(b => b.classList.toggle('on', b.dataset.src === q.source));
+      } else if (t.dataset.size) {
         q.sizeId = t.dataset.size;
         $$('[data-size]', el).forEach(b => b.classList.toggle('on', b === t));
         this.toggleCustomBase();
