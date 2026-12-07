@@ -78,6 +78,10 @@ const SettingsView = {
         <label class="field"><span>견적 유효기간 (일)</span><input class="input" type="number" inputmode="numeric" id="validDays" value="${num(s.validDays) || 14}"></label>
         <label class="field"><span>견적서 하단 안내 문구</span><textarea class="input" id="footerNote" rows="5">${esc(s.footerNote)}</textarea></label>
         <label class="field"><span>새 견적의 기본 시공 조건 (선택)</span><textarea class="input" id="defaultConditions">${esc(s.defaultConditions)}</textarea></label>
+        <h3>당근 빠른 답장 문구</h3>
+        <label class="field"><span>짧은 답장 – 가격 뒤에 붙는 말</span><input class="input" id="qrPriceNote" value="${esc(s.qrPriceNote)}"></label>
+        <label class="field"><span>짧은 답장 – 마무리 (크기·벽을 다 알 때)</span><input class="input" id="qrClosing" value="${esc(s.qrClosing)}"></label>
+        <label class="field"><span>견적 내역 – 하단 안내</span><textarea class="input" id="qrDetailNote">${esc(s.qrDetailNote)}</textarea></label>
       </section>
 
       <section class="card">
@@ -167,7 +171,7 @@ const SettingsView = {
       else if (x.id === 'orangeHours') s.alarm.orangeHours = Math.max(1, num(x.value) || 3);
       else if (x.id === 'redMinutes') s.alarm.redMinutes = Math.max(5, num(x.value) || 60);
       else if (x.id === 'alarmOn') s.alarm.on = x.checked;
-      else if (['footerNote', 'defaultConditions'].includes(x.id)) s[x.id] = x.value;
+      else if (['footerNote', 'defaultConditions', 'qrPriceNote', 'qrClosing', 'qrDetailNote'].includes(x.id)) s[x.id] = x.value;
       else if (x.id === 'sheetUrl') s.sheet.url = x.value.trim();
       else if (x.id === 'sheetToken') s.sheet.token = x.value.trim();
       else if (x.id === 'sheetAuto') s.sheet.auto = x.checked;

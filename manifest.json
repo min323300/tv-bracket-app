@@ -9,6 +9,10 @@
   "orientation": "portrait",
   "background_color": "#ffffff",
   "theme_color": "#f97316",
+  "shortcuts": [
+    { "name": "당근 빠른 답장", "short_name": "빠른 답장", "url": "./index.html#reply", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "새 견적서", "short_name": "새 견적", "url": "./index.html#quote", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },

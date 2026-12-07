@@ -25,6 +25,7 @@ const QuoteView = {
     q.custom = q.custom || [];
 
     el.innerHTML = `
+      ${q.id ? '' : '<a class="btn block" href="#reply" style="margin-bottom:12px">⚡ 당근 문의 빠른 답장 (30초)</a>'}
       ${q.id ? `<div class="card row"><span>✏️ <b>${esc(q.no)}</b> 수정 중</span><span class="spacer"></span><a class="btn sm" href="#doc/${q.id}">견적서</a></div>` : ''}
       <section class="card">
         <h2>1. TV 크기</h2>
