@@ -397,3 +397,8 @@ html, body { overflow-x: hidden; }
   .grid2 .btn { font-size: 15px; padding: 0 8px; line-height: 1.25; letter-spacing: -0.3px; }
   .view { padding-left: 10px; padding-right: 10px; }
 }
+
+/* ---------- 당근 빠른 답장 ---------- */
+.qr-text { margin-top: 10px; background: var(--orange-soft); border-radius: 12px; padding: 12px 14px; white-space: pre-wrap; font-size: 16px; line-height: 1.55; user-select: text; }
+.totalbar .inner .btn { min-height: 54px; font-size: 17px; }
+.chips.one { grid-template-columns: 1fr; }

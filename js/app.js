@@ -1,5 +1,5 @@
 /* 앱 시작 · 화면 이동 · 홈 화면 */
-const APP_VERSION = '1.4.2';
+const APP_VERSION = '1.5.0';
 
 const App = {
   installEvt: null,
@@ -7,6 +7,7 @@ const App = {
   routes: {
     home: { title: '홈', tab: 'home', render: el => App.renderHome(el) },
     quote: { title: '견적 계산', tab: 'quote', render: (el, arg) => QuoteView.render(el, arg) },
+    reply: { title: '당근 빠른 답장', tab: 'quote', render: el => ReplyView.render(el) },
     doc: { title: '견적서', tab: 'quote', render: (el, arg) => DocView.render(el, arg) },
     customers: { title: '고객 관리', tab: 'customers', render: el => CustomersView.render(el) },
     customer: { title: '고객 이력', tab: 'customers', render: (el, arg) => CustomersView.renderDetail(el, arg) },
@@ -61,7 +62,8 @@ const App = {
     const draftTotal = draft && !draft.id ? calcQuote(draft).total : 0;
     const recent = [...qs].sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '')).slice(0, 5);
     el.innerHTML = `
-      <a class="hero-btn" href="#quote" id="newQuoteBtn">＋ 새 견적 작성</a>
+      <a class="hero-btn" href="#reply">⚡ 당근 문의 빠른 답장</a>
+      <a class="btn block" href="#quote" id="newQuoteBtn" style="margin-bottom:12px">＋ 새 견적서 작성</a>
       ${draftTotal ? `<a class="item" href="#quote" style="margin-bottom:12px">📝 작성 중인 견적 이어서 하기 · <b>${won(draftTotal)}</b></a>` : ''}
       <section class="card">
         <h2>오늘 일정 · ${fmtDate(today)}</h2>

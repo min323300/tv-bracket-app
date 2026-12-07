@@ -29,6 +29,10 @@ function defaultSettings() {
     validDays: 14,
     footerNote: '· 본 견적은 발행일로부터 14일간 유효합니다.\n· 현장 벽체 상태에 따라 보강 공사가 필요한 경우 별도 견적이 적용될 수 있습니다.\n· 설치 후 1년간 브라켓 처짐·이탈 무상 A/S',
     defaultConditions: '',
+    // 당근 빠른 답장 문구 (설정에서 수정)
+    qrPriceNote: '출장비 포함 가격이에요.',
+    qrClosing: '편하신 날짜·시간 알려주시면 바로 예약 도와드릴게요 😊',
+    qrDetailNote: '※ 출장비 포함 · 벽 상태에 따라 보강이 필요하면 미리 안내드려요.',
     workers: ['본인'], // 시공자 (직원·하청 업체 추가)
     sources: ['당근', '네이버', '이삿짐센터', '유통업체', '지인 소개', '기타'], // 고객 유입 경로
     alarm: { orangeHours: 3, redMinutes: 60, on: true },
