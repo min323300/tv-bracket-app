@@ -6,7 +6,36 @@ const ReplyView = {
   savedId: '',
 
   fresh() {
-    return { sizeId: '', wallId: '', extras: {}, day: '', time: '', nick: '', call: false };
+    return { sizeId: '', wallId: '', extras: {}, day: '', time: '', nick: '', phone: localStorage.getItem('tvb.reply.phone') !== '0' };
+  },
+  /* 설정의 업체 연락처 (기본 예시값은 없는 것으로 봄) */
+  myPhone() {
+    const p = (Store.settings.company.phone || '').trim();
+    return p && p !== '010-0000-0000' ? fmtPhone(p) : '';
+  },
+  phoneOn() { return !!(this.st.phone && this.myPhone()); },
+
+  askPhone(after) {
+    openModal(`<h2>내 전화번호</h2>
+      <p class="small muted">답장에 넣을 번호입니다. 설정 → 업체 정보의 연락처에 저장되고, 이 휴대폰에만 보관됩니다.</p>
+      <input class="input" id="qrPhoneIn" type="tel" inputmode="tel" placeholder="010-1234-5678" value="${esc(this.myPhone())}">
+      <div class="grid2 mt"><button class="btn" data-a="no">취소</button><button class="btn primary" data-a="yes">저장</button></div>`, sheet => {
+      const inp = $('#qrPhoneIn', sheet);
+      setTimeout(() => inp.focus(), 50);
+      sheet.onclick = e => {
+        const a = e.target.closest('[data-a]')?.dataset.a;
+        if (!a) return;
+        if (a === 'yes') {
+          const v = fmtPhone(inp.value.trim());
+          if (phoneKey(v).length < 9) { toast('전화번호를 확인해 주세요'); return; }
+          Store.settings.company.phone = v;
+          Store.save();
+          toast('전화번호를 저장했습니다');
+        }
+        closeModal();
+        after && after();
+      };
+    });
   },
   saveOn() { return localStorage.getItem('tvb.reply.save') !== '0'; },
 
@@ -45,7 +74,15 @@ const ReplyView = {
         <div class="chips mt">
           ${['오전', '오후', '저녁'].map(t => chip('time', t, st.time === t, t)).join('')}
         </div>
-        <div class="chips one mt">${chip('call', '1', st.call, '📞 전화 상담 문구 넣기', '통화 원하시면 번호 남겨 달라는 한 줄')}</div>
+      </section>
+
+      <section class="card">
+        <h2>내 전화번호</h2>
+        <div class="chips two">
+          ${chip('phone', '1', this.phoneOn(), '📱 답장에 번호 넣기', this.myPhone() || '눌러서 번호 입력')}
+          <button type="button" class="chip" id="qrPhoneCopy"><b>☎ 번호만 복사</b><small>${this.myPhone() ? '채팅에 따로 보낼 때' : '번호 입력 필요'}</small></button>
+        </div>
+        ${this.myPhone() ? '<button type="button" class="btn sm ghost mt" id="qrPhoneEdit">번호 바꾸기</button>' : ''}
       </section>
 
       <section class="card">
@@ -85,14 +122,23 @@ const ReplyView = {
       else if (d.extra != null) st.extras[d.extra] = !st.extras[d.extra];
       else if (d.day != null) st.day = st.day === d.day ? '' : d.day;
       else if (d.time != null) st.time = st.time === d.time ? '' : d.time;
-      else if (d.call != null) st.call = !st.call;
+      else if (d.phone != null) {
+        if (!this.myPhone()) { this.askPhone(() => { st.phone = true; localStorage.setItem('tvb.reply.phone', '1'); App.render(); }); return; }
+        st.phone = !st.phone;
+        localStorage.setItem('tvb.reply.phone', st.phone ? '1' : '0');
+      }
+      else if (b.id === 'qrPhoneEdit') { this.askPhone(() => App.render()); return; }
+      else if (b.id === 'qrPhoneCopy') {
+        if (!this.myPhone()) { this.askPhone(() => App.render()); return; }
+        await copyText(this.myPhone()); toast('전화번호를 복사했습니다'); return;
+      }
       else if (d.copy) { await this.copy(d.copy); return; }
-      else if (b.id === 'qrReset') { this.st = this.fresh(); this.savedId = ''; this.render(el); window.scrollTo(0, 0); return; }
+      else if (b.id === 'qrReset') { this.st = this.fresh(); this.savedId = ''; App.render(); return; }
       else return;
       const key = Object.keys(d)[0];
       $$(`[data-${key}]`, el).forEach(x => {
         const v = x.dataset[key];
-        x.classList.toggle('on', key === 'extra' ? !!st.extras[v] : key === 'call' ? st.call : st[{ size: 'sizeId', wall: 'wallId', day: 'day', time: 'time' }[key]] === v);
+        x.classList.toggle('on', key === 'extra' ? !!st.extras[v] : key === 'phone' ? this.phoneOn() : st[{ size: 'sizeId', wall: 'wallId', day: 'day', time: 'time' }[key]] === v);
       });
       this.update();
     });
@@ -149,9 +195,9 @@ const ReplyView = {
     }
     if (s.qrPriceNote) parts.push(s.qrPriceNote.trim());
     if (f.visit) parts.push(`${f.visit} 방문 가능합니다.`);
-    if (f.st.call) parts.push('통화가 편하시면 연락처 남겨주세요, 바로 전화드릴게요.');
     const need = [!f.size && 'TV 크기', !f.st.wallId && '벽 종류(벽 사진 한 장이면 충분해요)'].filter(Boolean);
     parts.push(need.length ? `${need.join('와 ')} 알려주시면 바로 확정해 드릴게요!` : (s.qrClosing || '').trim());
+    if (this.phoneOn()) parts.push(`전화 상담도 편하게 주세요 ☎ ${this.myPhone()}`);
     return parts.filter(Boolean).join(' ');
   },
 
@@ -178,8 +224,7 @@ const ReplyView = {
     }
     if (s.qrDetailNote) out.push(s.qrDetailNote.trim());
     if (f.visit) out.push(`방문 가능: ${f.visit}`);
-    const phone = (s.company.phone || '').trim();
-    if (phone && phone !== '010-0000-0000') out.push(`문의: ${phone}`);
+    if (this.phoneOn()) out.push(`☎ 전화 상담: ${this.myPhone()}`);
     return out.join('\n');
   },
 
