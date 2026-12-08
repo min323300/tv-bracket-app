@@ -12,10 +12,12 @@ const QuoteView = {
 
   /* id가 있으면 기존 견적 수정, 없으면 작성 중이던 견적 또는 새 견적 */
   render(el, id) {
+    this.bookingAmount = 0;
     if (id) {
       const found = Store.get('quotes', id);
       if (!found) { el.innerHTML = '<div class="empty">견적을 찾을 수 없습니다.</div>'; return; }
       this.q = JSON.parse(JSON.stringify(found));
+      if (this.q.booking) this.fromBooking(this.q);
     } else {
       this.q = this.loadDraft() || newQuote();
       if (this.q.id && !Store.get('quotes', this.q.id)) this.q = newQuote();
@@ -27,6 +29,7 @@ const QuoteView = {
     el.innerHTML = `
       ${q.id ? '' : '<a class="btn block" href="#reply" style="margin-bottom:12px">⚡ 당근 문의 빠른 답장 (30초)</a>'}
       ${q.id ? `<div class="card row"><span>✏️ <b>${esc(q.no)}</b> 수정 중</span><span class="spacer"></span><a class="btn sm" href="#doc/${q.id}">견적서</a></div>` : ''}
+      ${this.bookingAmount ? `<div class="card small" style="background:var(--orange-soft)">📞 전화 예약에서 안내한 금액: <b>${won(this.bookingAmount)}</b><br>항목을 고르면 금액이 다시 계산됩니다. 같은 금액으로 맞추려면 할인 또는 기타 항목을 쓰세요. <b>저장</b>해야 견적서에 반영됩니다.</div>` : ''}
       <section class="card">
         <h2>1. TV 크기</h2>
         <div class="chips" id="sizeChips">
@@ -135,6 +138,20 @@ const QuoteView = {
     this.renderCustom();
     this.bind(el);
     this.update();
+  },
+
+  /* 전화 예약 → 항목별 견적: 예약 정보는 그대로, 금액은 항목으로 다시 계산 (저장해야 바뀜) */
+  fromBooking(q) {
+    const s = Store.settings;
+    q.booking = false;
+    if (!s.sizes.some(z => z.id === q.sizeId)) q.sizeId = 's55';
+    const size = s.sizes.find(z => z.id === q.sizeId);
+    if (size && size.price == null && !num(q.customBase)) q.customBase = num(q.bookingAmount);
+    q.wallId = q.wallId || 'concrete';
+    q.method = q.method || 'drill';
+    q.qty = q.qty || {}; q.custom = q.custom || [];
+    if (!q.conditions) q.conditions = s.defaultConditions || '';
+    this.bookingAmount = num(q.bookingAmount);
   },
 
   toggleCustomBase() {
