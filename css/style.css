@@ -402,3 +402,16 @@ html, body { overflow-x: hidden; }
 .qr-text { margin-top: 10px; background: var(--orange-soft); border-radius: 12px; padding: 12px 14px; white-space: pre-wrap; font-size: 16px; line-height: 1.55; user-select: text; }
 .totalbar .inner .btn { min-height: 54px; font-size: 17px; }
 .chips.one { grid-template-columns: 1fr; }
+
+/* ---------- 빠른 예약 등록 · 바로 전화 ---------- */
+.item-actions .call { background: #ecfdf5; border-color: #86efac; color: #15803d; font-weight: 700; }
+.item-actions .wide { grid-column: 1 / -1; }
+.item-actions.one { grid-template-columns: 1fr; }
+.bk-paste { background: var(--orange-soft); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+.bk-paste summary { font-weight: 700; cursor: pointer; margin-bottom: 8px; }
+.bk-paste textarea { background: #fff; }
+.field > .lbl { display: block; font-size: 14px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+.bk-hours { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+.chip.sm { padding: 8px 10px; min-height: 0; font-size: 14px; font-weight: 600; white-space: nowrap; flex: 0 0 auto; }
+#bkSizes .chip.sm { white-space: normal; }
+.modal .sheet h2 small { font-size: 14px; font-weight: 600; margin-left: 4px; }
