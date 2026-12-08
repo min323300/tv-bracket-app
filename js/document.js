@@ -29,6 +29,7 @@ const DocView = {
           <button class="btn" data-act="image">📸 견적서 캡처</button>
           <button class="btn" data-act="print">🖨️ PDF · 인쇄</button>
           ${q.booking ? '<button class="btn" data-act="bedit">✏️ 예약 수정</button>' : `<a class="btn" href="#quote/${q.id}">✏️ 수정</a>`}
+          ${q.booking ? `<a class="btn primary" href="#quote/${q.id}" style="grid-column:1/-1">🧮 항목별 견적서로 작성 (TV 크기·벽체·추가 시공)</a>` : ''}
           <button class="btn" data-act="dup">📄 복제</button>
           <a class="btn" href="#customer/${encodeURIComponent(custKey(q))}">👤 고객 이력</a>
           <button class="btn danger" data-act="del">🗑️ 삭제</button>

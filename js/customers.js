@@ -25,8 +25,9 @@ function quoteItem(q, opts = {}) {
     ? `<button type="button" class="btn sm" data-bedit="${q.id}">✏️ 수정</button>`
     : `<a class="btn sm" href="#quote/${q.id}">✏️ 수정</a>`;
   return `<div class="item-wrap">${a}
-    <div class="item-actions">
+    <div class="item-actions three">
       ${call ? call.replace('btn sm call', 'btn sm call wide') : ''}
+      <a class="btn sm" href="#doc/${q.id}">📄 견적서</a>
       ${edit}
       <button type="button" class="btn sm danger" data-cancel="${q.id}">✕ 예약 취소</button>
     </div></div>`;

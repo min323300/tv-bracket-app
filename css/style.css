@@ -415,3 +415,5 @@ html, body { overflow-x: hidden; }
 .chip.sm { padding: 8px 10px; min-height: 0; font-size: 14px; font-weight: 600; white-space: nowrap; flex: 0 0 auto; }
 #bkSizes .chip.sm { white-space: normal; }
 .modal .sheet h2 small { font-size: 14px; font-weight: 600; margin-left: 4px; }
+.item-actions.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.item-actions.three .btn.sm { padding: 0 6px; }
