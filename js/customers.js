@@ -4,22 +4,30 @@ function custKey(q) { return phoneKey(q.customer?.phone) || 'n:' + (q.customer?.
 function quoteItem(q, opts = {}) {
   const lv = q.visitDate ? Alarm.level(q) : '';
   const lb = lv ? Alarm.label(q) : '';
+  const tel = phoneKey(q.customer.phone);
   const a = `<a class="item ${lv ? 'u-' + lv : ''}" href="#doc/${q.id}">
     <div class="top"><span class="badge s-${q.status}">${q.status}</span>
       ${lb ? `<span class="badge ub-${lv}">${lb}</span>` : ''}
       ${q.source ? `<span class="badge src">${esc(q.source)}</span>` : ''}
       ${q.workStart && !q.workEnd ? '<span class="badge ub-red">시공 중</span>' : ''}
       <b>${esc(q.customer.name || '이름 없음')}</b>
-      <span class="amt">${won(q.total)}</span></div>
-    <div class="meta">${esc(q.no)} · ${esc(q.calc?.sizeLabel || '')}${q.method === 'nodrill' ? ' · 무타공' : ''}
-      ${q.visitDate ? ` · 📅 ${fmtDate(q.visitDate)} ${esc(q.visitTime || '')}` : ''}
+      <span class="amt">${q.booking && !num(q.total) ? '<span class="muted small">금액 미정</span>' : won(q.total)}</span></div>
+    <div class="meta">${q.booking ? '📞 전화 예약' : esc(q.no)} · ${esc(q.calc?.sizeLabel || '')}${q.method === 'nodrill' ? ' · 무타공' : ''}
+      ${q.visitDate ? ` · 📅 ${fmtDate(q.visitDate)} ${esc(visitLabel(q))}` : ''}
       ${q.worker || WorkLog.minutes(q) != null ? `<br>👷 ${esc(q.worker || '시공자 미입력')}${WorkLog.minutes(q) != null ? ' · ⏱ ' + WorkLog.fmt(WorkLog.minutes(q)) : ''}` : ''}
-      ${opts.showAddr && q.customer.address ? `<br>📍 ${esc(q.customer.address)}` : ''}</div>
+      ${opts.showAddr && q.customer.address ? `<br>📍 ${esc(q.customer.address)}` : ''}
+      ${opts.showAddr && q.booking && q.memo ? `<br>📝 ${esc(q.memo)}` : ''}</div>
   </a>`;
-  if (!opts.actions || q.status === '취소' || q.status === '시공완료') return a;
+  if (!opts.actions) return a;
+  const call = tel ? `<a class="btn sm call" href="tel:${tel}">📞 ${esc(fmtPhone(tel))}</a>` : '';
+  if (q.status === '취소' || q.status === '시공완료') return call ? `<div class="item-wrap">${a}<div class="item-actions one">${call}</div></div>` : a;
+  const edit = q.booking
+    ? `<button type="button" class="btn sm" data-bedit="${q.id}">✏️ 수정</button>`
+    : `<a class="btn sm" href="#quote/${q.id}">✏️ 수정</a>`;
   return `<div class="item-wrap">${a}
     <div class="item-actions">
-      <a class="btn sm" href="#quote/${q.id}">✏️ 수정</a>
+      ${call ? call.replace('btn sm call', 'btn sm call wide') : ''}
+      ${edit}
       <button type="button" class="btn sm danger" data-cancel="${q.id}">✕ 예약 취소</button>
     </div></div>`;
 }
@@ -38,7 +46,9 @@ async function cancelBooking(id, after) {
 function bindCancel(root, after) {
   root.addEventListener('click', e => {
     const id = e.target.closest('[data-cancel]')?.dataset.cancel;
-    if (id) { e.preventDefault(); cancelBooking(id, after); }
+    if (id) { e.preventDefault(); cancelBooking(id, after); return; }
+    const bid = e.target.closest('[data-bedit]')?.dataset.bedit;
+    if (bid) { e.preventDefault(); Booking.open('', bid, after); }
   });
 }
 
@@ -170,8 +180,9 @@ const ScheduleView = {
         <span><i class="u-red"></i>${Alarm.cfg().redMinutes}분 이내</span><span><i class="u-done"></i>시공완료</span>
       </div>
       <section class="card">
-        <h2 id="dayTitle"></h2>
-        <div class="list" id="dayList"></div>
+        <div class="row"><h2 id="dayTitle" style="flex:1;margin:0"></h2></div>
+        <button class="btn primary block mt" id="addBooking">＋ 이 날 예약 등록</button>
+        <div class="list mt" id="dayList"></div>
       </section>
       <section class="card">
         <h2>다가오는 일정</h2>
@@ -181,11 +192,22 @@ const ScheduleView = {
     $('#calNext').onclick = () => { this.month.setMonth(this.month.getMonth() + 1); this.draw(); };
     $('#calToday').onclick = () => { this.month = new Date(today.getFullYear(), today.getMonth(), 1); this.selected = ymd(today); this.draw(); };
     bindCancel(el, () => this.draw());
+    // 날짜를 누르면 선택 → 예약이 없는 날이거나 이미 선택된 날을 한 번 더 누르면 바로 예약 등록
     $('#cal').onclick = e => {
       const d = e.target.closest('[data-d]')?.dataset.d; if (!d) return;
+      const again = d === this.selected;
       this.selected = d; this.draw();
+      if (again || !this.events().some(q => q.visitDate === d)) this.add();
     };
+    $('#addBooking').onclick = () => this.add();
     this.draw();
+  },
+
+  add() {
+    Booking.open(this.selected, '', q => {
+      if (q?.visitDate) { this.selected = q.visitDate; const d = parseYmd(q.visitDate); this.month = new Date(d.getFullYear(), d.getMonth(), 1); }
+      this.draw();
+    });
   },
 
   events() {
@@ -208,14 +230,15 @@ const ScheduleView = {
       const list = (byDay[ds] || []).slice().sort((x, y) => (pri[Alarm.level(x)] ?? 5) - (pri[Alarm.level(y)] ?? 5));
       html += `<button class="cal-d ${d.getMonth() !== m.getMonth() ? 'other' : ''} ${ds === todayStr ? 'today' : ''} ${ds === this.selected ? 'sel' : ''} ${d.getDay() === 0 ? 'sun' : d.getDay() === 6 ? 'sat' : ''}" data-d="${ds}">
         <span class="n">${d.getDate()}</span>
-        ${list.slice(0, 2).map(q => `<span class="ev u-${Alarm.level(q) || 'blue'}" title="${esc(q.visitTime || '')}">${esc(q.customer.name || q.visitTime || '방문')}</span>`).join('')}
+        ${list.slice(0, 2).map(q => `<span class="ev u-${Alarm.level(q) || 'blue'}" title="${esc(visitLabel(q))}">${esc(q.customer.name || q.visitTime || (q.customer.address || '').split(' ').slice(-2).join(' ') || '방문')}</span>`).join('')}
         ${list.length > 2 ? `<span class="more">+${list.length - 2}</span>` : ''}
       </button>`;
     }
     $('#cal').innerHTML = html;
     const sel = byDay[this.selected] || [];
     $('#dayTitle').textContent = `${fmtDate(this.selected)} 일정 ${sel.length}건`;
-    $('#dayList').innerHTML = sel.length ? sel.map(q => quoteItem(q, { showAddr: true, actions: true })).join('') : '<div class="empty">일정이 없습니다.</div>';
+    $('#addBooking').textContent = `＋ ${parseYmd(this.selected).getMonth() + 1}/${parseYmd(this.selected).getDate()} 예약 등록`;
+    $('#dayList').innerHTML = sel.length ? sel.map(q => quoteItem(q, { showAddr: true, actions: true })).join('') : '<div class="empty">일정이 없습니다.<br><span class="small">위 버튼이나 날짜를 눌러 예약을 바로 등록하세요.</span></div>';
     const up = evs.filter(q => q.visitDate >= todayStr && q.status !== '시공완료').slice(0, 10);
     $('#upcoming').innerHTML = up.length ? up.map(q => quoteItem(q, { showAddr: true, actions: true })).join('') : '<div class="empty">예정된 방문이 없습니다.</div>';
   }

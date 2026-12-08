@@ -28,7 +28,7 @@ const DocView = {
           <button class="btn primary" data-act="share">📤 공유하기</button>
           <button class="btn" data-act="image">📸 견적서 캡처</button>
           <button class="btn" data-act="print">🖨️ PDF · 인쇄</button>
-          <a class="btn" href="#quote/${q.id}">✏️ 수정</a>
+          ${q.booking ? '<button class="btn" data-act="bedit">✏️ 예약 수정</button>' : `<a class="btn" href="#quote/${q.id}">✏️ 수정</a>`}
           <button class="btn" data-act="dup">📄 복제</button>
           <a class="btn" href="#customer/${encodeURIComponent(custKey(q))}">👤 고객 이력</a>
           <button class="btn danger" data-act="del">🗑️ 삭제</button>
@@ -75,6 +75,7 @@ const DocView = {
       if (act === 'image') this.capture(q);
       if (act === 'print') window.print();
       if (act === 'dup') QuoteView.duplicate(q.id);
+      if (act === 'bedit') Booking.open('', q.id, saved => { if (saved) this.render(el, id); else location.hash = '#schedule'; });
       if (act === 'del') {
         if (await confirmBox(`견적 ${q.no} (${q.customer.name || '고객명 없음'})을 삭제할까요?`)) {
           Store.remove('quotes', q.id);
@@ -109,7 +110,7 @@ const DocView = {
           <div><span>고객</span><b>${esc(q.customer.name) || '-'} 님</b></div>
           <div><span>TV</span><b>${esc(k.sizeLabel || '')}${q.tvModel ? '<br><small>' + esc(q.tvModel) + '</small>' : ''}</b></div>
           <div><span>시공</span><b>${q.method === 'nodrill' ? '무타공' : esc(k.wallName || '') + ' 타공'}</b></div>
-          ${q.visitDate ? `<div><span>방문</span><b>${fmtDate(q.visitDate)} ${esc(q.visitTime || '')}</b></div>` : ''}
+          ${q.visitDate ? `<div><span>방문</span><b>${fmtDate(q.visitDate)} ${esc(visitLabel(q))}</b></div>` : ''}
           ${q.customer.address ? `<div class="full"><span>주소</span><b>${esc(q.customer.address)}</b></div>` : ''}
         </div>
         <div class="qc-lines">
@@ -144,7 +145,7 @@ const DocView = {
         <tr><th>설치 주소</th><td>${esc(q.customer.address) || '-'}</td></tr>
         <tr><th>TV</th><td>${esc(k.sizeLabel || '')}${q.tvModel ? ' / ' + esc(q.tvModel) : ''}</td></tr>
         <tr><th>벽체·공법</th><td>${esc(k.wallName || '')} / ${q.method === 'nodrill' ? '무타공' : '타공'}</td></tr>
-        ${q.visitDate ? `<tr><th>방문 예정</th><td>${fmtDate(q.visitDate)} ${esc(q.visitTime || '')}</td></tr>` : ''}
+        ${q.visitDate ? `<tr><th>방문 예정</th><td>${fmtDate(q.visitDate)} ${esc(visitLabel(q))}</td></tr>` : ''}
       </table>
       <table class="items">
         <thead><tr><th>항목</th><th style="text-align:center">수량</th><th>금액</th></tr></thead>
@@ -181,7 +182,7 @@ const DocView = {
     if ((k.vatMode || s.vatMode) === 'add') out.push(`- 부가세(10%): ${won(k.vat)}`);
     out.push('');
     out.push(`▶ 총 견적 금액: ${won(k.total)}${(k.vatMode || s.vatMode) !== 'none' ? ' (부가세 포함)' : ''}`);
-    if (q.visitDate) out.push(`▶ 방문 예정: ${fmtDate(q.visitDate)} ${q.visitTime || ''}`.trim());
+    if (q.visitDate) out.push(`▶ 방문 예정: ${fmtDate(q.visitDate)} ${visitLabel(q)}`.trim());
     if (q.conditions) { out.push(''); out.push('■ 특이사항'); out.push(q.conditions); }
     if (s.footerNote) { out.push(''); out.push(s.footerNote); }
     out.push('');
