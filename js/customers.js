@@ -240,7 +240,7 @@ const ScheduleView = {
     $('#dayTitle').textContent = `${fmtDate(this.selected)} 일정 ${sel.length}건`;
     $('#addBooking').textContent = `＋ ${parseYmd(this.selected).getMonth() + 1}/${parseYmd(this.selected).getDate()} 예약 등록`;
     $('#dayList').innerHTML = sel.length ? sel.map(q => quoteItem(q, { showAddr: true, actions: true })).join('') : '<div class="empty">일정이 없습니다.<br><span class="small">위 버튼이나 날짜를 눌러 예약을 바로 등록하세요.</span></div>';
-    const up = evs.filter(q => q.visitDate >= todayStr && q.status !== '시공완료').slice(0, 10);
-    $('#upcoming').innerHTML = up.length ? up.map(q => quoteItem(q, { showAddr: true, actions: true })).join('') : '<div class="empty">예정된 방문이 없습니다.</div>';
+    const up = evs.filter(q => q.visitDate >= todayStr && q.visitDate !== this.selected && q.status !== '시공완료').slice(0, 10); // 선택한 날짜 예약은 위 목록에만
+    $('#upcoming').innerHTML = up.length ? up.map(q => quoteItem(q, { showAddr: true, actions: true })).join('') : `<div class="empty">${sel.length ? '선택한 날짜 외에 ' : ''}예정된 방문이 없습니다.</div>`;
   }
 };
