@@ -90,11 +90,19 @@ function chatId_() {
 }
 
 function tg_(method, payload) {
-  const res = UrlFetchApp.fetch('https://api.telegram.org/bot' + BOT_TOKEN + '/' + method, {
+  if (!/^\d+:[\w-]{20,}$/.test(BOT_TOKEN.trim())) {
+    throw new Error('맨 위 BOT_TOKEN 이 비어 있거나 모양이 틀려요. BotFather 가 준 토큰(숫자:영문)을 따옴표 안에 그대로 붙여넣고 저장해 주세요.');
+  }
+  const res = UrlFetchApp.fetch('https://api.telegram.org/bot' + BOT_TOKEN.trim() + '/' + method, {
     method: 'post', payload: payload, muteHttpExceptions: true
   });
-  const j = JSON.parse(res.getContentText() || '{}');
-  if (!j.ok) throw new Error('텔레그램 오류: ' + (j.description || res.getResponseCode()));
+  const code = res.getResponseCode();
+  let j = {};
+  try { j = JSON.parse(res.getContentText() || '{}'); } catch (e) { /* 텔레그램이 JSON 이 아닌 응답을 준 경우 */ }
+  if (code === 401 || code === 404) {
+    throw new Error('봇 토큰이 틀렸어요(텔레그램 ' + code + '). BotFather 에서 토큰을 다시 복사해 BOT_TOKEN 에 붙여넣고 저장해 주세요.');
+  }
+  if (!j.ok) throw new Error('텔레그램 오류: ' + (j.description || code));
   return j;
 }
 
