@@ -8,6 +8,7 @@ const MAX_PHOTOS = 4;
 const form = document.getElementById('ask');
 const errBox = document.getElementById('err');
 const photos = { modelPhoto: [], wallPhoto: [] };
+let busy = 0; // 사진 줄이는 중인 개수
 const picked = {};
 
 // 선택 버튼(칩): 한 줄에서 하나만 선택, 다시 누르면 해제
@@ -62,16 +63,47 @@ function drawThumbs(name) {
 }
 form.querySelectorAll('input[type=file]').forEach(inp => {
   inp.addEventListener('change', async () => {
-    for (const f of inp.files) {
-      if (photos.modelPhoto.length + photos.wallPhoto.length >= MAX_PHOTOS) { showErr(`사진은 ${MAX_PHOTOS}장까지 올릴 수 있어요.`); break; }
-      try { photos[inp.name].push(await shrink(f)); } catch { showErr('사진을 읽지 못했어요. 다른 사진으로 해 주세요.'); }
-    }
+    const box = inp.closest('.f');
+    clearBad(box);
+    const files = [...inp.files];
     inp.value = '';
-    drawThumbs(inp.name);
+    busy++;
+    for (const f of files) {
+      if (photos.modelPhoto.length + photos.wallPhoto.length >= MAX_PHOTOS) { markBad(box, `사진은 ${MAX_PHOTOS}장까지 올릴 수 있어요.`); break; }
+      try { photos[inp.name].push(await shrink(f)); }
+      catch { markBad(box, '이 사진은 열 수 없어요. 화면 캡처(스크린샷)로 다시 올리거나 모델명을 글로 적어 주세요.'); }
+      drawThumbs(inp.name);
+    }
+    busy--;
   });
 });
 
 function showErr(msg) { errBox.textContent = msg; }
+
+// 빠진 칸을 빨갛게 표시하고 그 칸 바로 아래에 이유를 적어 줌
+function clearBad(box) {
+  if (!box) return;
+  box.classList.remove('bad');
+  const m = box.querySelector(':scope > .msg');
+  if (m) m.remove();
+}
+function markBad(box, msg) {
+  clearBad(box);
+  box.classList.add('bad');
+  const m = document.createElement('span');
+  m.className = 'msg';
+  m.textContent = '⚠ ' + msg;
+  box.appendChild(m);
+}
+form.addEventListener('input', e => clearBad(e.target.closest('.f')));
+form.addEventListener('click', e => { if (e.target.closest('.chips button')) clearBad(e.target.closest('.f')); });
+
+// 폼을 보는 동안에는 아래 고정 버튼(간편 문의/전화)을 숨겨서 [문의 보내기]와 헷갈리지 않게
+const bar = document.getElementById('bar');
+if (bar && 'IntersectionObserver' in window) {
+  new IntersectionObserver(es => es.forEach(en => bar.classList.toggle('hide', en.isIntersecting)), { rootMargin: '0px 0px -30% 0px' })
+    .observe(form);
+}
 
 function collect() {
   const v = n => (form.elements[n].value || '').trim();
@@ -87,13 +119,15 @@ function collect() {
 }
 
 function check(d) {
-  if (!/^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(d.phone.replace(/\s/g, ''))) return ['phone', '연락처를 확인해 주세요.'];
-  if (!d.model && !photos.modelPhoto.length) return ['model', 'TV 모델명을 적거나 모델명 스티커 사진을 올려 주세요.'];
-  if (!d.bracket) return [null, '브라켓이 있는지 골라 주세요.'];
-  if (!d.address) return ['address', '설치 주소를 적어 주세요.'];
-  if (!d.date) return ['date', '희망 날짜를 골라 주세요.'];
-  if (!form.elements.agree.checked) return [null, '개인정보 수집 동의에 체크해 주세요.'];
-  return null;
+  const box = n => form.elements[n].closest('.f');
+  const bad = [];
+  if (!/^0\d{8,10}$/.test(d.phone.replace(/\D/g, ''))) bad.push([box('phone'), '연락처(휴대폰 번호)를 적어 주세요.']);
+  if (!d.model && !photos.modelPhoto.length) bad.push([box('model'), '모델명을 적거나 사진을 1장 올려 주세요.']);
+  if (!d.bracket) bad.push([form.querySelector('[data-name=bracket]').closest('.f'), '브라켓이 있는지 하나 골라 주세요.']);
+  if (!d.address) bad.push([box('address'), '설치 주소를 적어 주세요.']);
+  if (!d.date) bad.push([box('date'), '희망 날짜를 골라 주세요.']);
+  if (!form.elements.agree.checked) bad.push([box('agree'), '동의에 체크해 주세요.']);
+  return bad;
 }
 
 function smsFallback(d) {
@@ -106,11 +140,14 @@ function smsFallback(d) {
 form.addEventListener('submit', async e => {
   e.preventDefault();
   showErr('');
+  if (busy) { showErr('사진을 올리는 중이에요. 잠시 후 다시 눌러 주세요.'); return; }
+  form.querySelectorAll('.f.bad').forEach(clearBad);
   const d = collect();
   const bad = check(d);
-  if (bad) {
-    showErr(bad[1]);
-    if (bad[0]) form.elements[bad[0]].focus();
+  if (bad.length) {
+    bad.forEach(([b, msg]) => markBad(b, msg));
+    showErr(`빨간 칸 ${bad.length}곳을 채워 주세요.`);
+    bad[0][0].scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
   const btn = form.querySelector('.submit');
