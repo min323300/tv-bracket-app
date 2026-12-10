@@ -1,7 +1,7 @@
 /* 블로그 문의 폼: 입력 내용을 구글 Apps Script로 보내면 사장님 텔레그램으로 전달됩니다.
    ENDPOINT 에는 apps-script/inquiry-telegram.gs 를 웹 앱으로 배포한 주소를 넣습니다.
    (비어 있거나 전송이 실패하면 고객 휴대폰의 문자 앱으로 같은 내용을 보내도록 안내) */
-const ENDPOINT = '';
+const ENDPOINT = 'https://script.google.com/macros/s/AKfycbztnKjYTZfXw0kqidSZUQLMBXm37raryUgPoPcGbUSltpjFnlgmrPA-nC6svn-NgmQhCA/exec';
 const PHONE = '01054785289';
 const MAX_PHOTOS = 4;
 
