@@ -65,11 +65,18 @@ footer{text-align:center;color:#999;font-size:13px;padding:10px 0 20px}
 .thumbs img{width:72px;height:72px;object-fit:cover;border-radius:10px}
 .thumbs button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:0;background:#333;color:#fff;font-size:14px;line-height:24px}
 .hp{position:absolute;left:-9999px;width:1px;height:1px}
-.agree{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:#444;margin-bottom:14px}
+.agree{font-weight:400;display:flex;gap:8px;align-items:flex-start;font-size:14px;color:#444;margin-bottom:14px}
 .agree input{width:22px;height:22px;flex:none;accent-color:#f97316}
 .agree span{color:#888}
 .err{color:#ef4444;font-weight:700;font-size:15px;min-height:0;margin-bottom:10px}
 .err:empty{display:none}
+.f.bad input:not([type=file]):not([type=checkbox]),.f.bad .chips button,.f.bad .up{border-color:#ef4444}
+.f.bad{background:#fef2f2;border-radius:12px;outline:6px solid #fef2f2}
+.f .msg{display:block;color:#ef4444;font-weight:700;font-size:14px;margin-top:6px}
+.hint{font-weight:400;font-size:13px;color:#777;margin-top:6px;line-height:1.45}
+.thumbs .file{width:72px;height:72px;border-radius:10px;background:#f3f3f3;display:flex;align-items:center;justify-content:center;font-size:12px;color:#666;text-align:center;padding:4px}
+.bar{transition:transform .2s}
+.bar.hide{transform:translateY(110%)}
 .submit{width:100%;border:0;font:inherit;font-size:19px;font-weight:800;cursor:pointer}
 .submit:disabled{opacity:.6}
 .done{padding:22px 18px;text-align:center;font-size:16px}
@@ -131,6 +138,7 @@ html{scroll-behavior:smooth}
         📷 TV 뒷면 <b>모델명 스티커</b> 사진 올리기</label>
       <div class="thumbs" data-for="modelPhoto"></div>
       <input name="model" placeholder="또는 모델명 입력 (예: KQ65QC70AFXKR)">
+      <p class="hint">모델명을 모르시면 TV 리모컨 <b>설정 → 일반 → TV 정보</b>에서 볼 수 있어요. TV 뒷면 전체 사진을 올려 주셔도 돼요.</p>
     </div>
 
     <div class="f">TV 크기
@@ -168,10 +176,10 @@ html{scroll-behavior:smooth}
 
     <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
 
-    <label class="agree"><input type="checkbox" name="agree"> 문의 답변을 위한 연락처·주소 수집에 동의합니다. <span>(상담·시공 후 파기)</span></label>
+    <label class="agree f"><input type="checkbox" name="agree"> 문의 답변을 위한 연락처·주소 수집에 동의합니다. <span>(상담·시공 후 파기)</span></label>
 
     <p class="err" id="err"></p>
-    <button class="btn call submit" type="submit">문의 보내기</button>
+    <button class="btn call submit" type="submit">📨 문의 보내기</button>
   </form>
   <div class="done card" id="done" hidden>
     <b>✅ 문의가 접수됐어요!</b>
@@ -184,7 +192,7 @@ html{scroll-behavior:smooth}
   <footer>비에스 컴퍼니 · 벽걸이 TV 설치 · 010-5478-5289</footer>
 </div>
 
-<div class="bar"><div class="btns">
+<div class="bar" id="bar"><div class="btns">
   <a class="btn call" href="#form">📝 간편 문의</a>
   <a class="btn sms" href="tel:010-5478-5289">📞 전화하기</a>
 </div></div>
