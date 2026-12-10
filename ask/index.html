@@ -7,7 +7,7 @@
 <meta name="description" content="의정부·양주·도봉·노원·구리 벽걸이 TV 설치 39,000원부터. 콘크리트 타공 포함, 선 정리·셋톱박스·공유기 숨김까지. 전화·문자로 바로 문의하세요.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="의정부 벽걸이 TV 설치 39,000원부터 | 비에스 컴퍼니">
-<meta property="og:description" content="콘크리트 타공 포함 · 선 정리·셋톱박스·공유기 숨김까지. TV 크기와 벽 사진을 문자로 보내주시면 바로 견적 알려드려요.">
+<meta property="og:description" content="콘크리트 타공 포함 · 선 정리·셋톱박스·공유기 숨김까지. 모델명 사진과 원하는 날짜만 남겨 주시면 바로 연락드려요.">
 <meta property="og:image" content="https://min323300.github.io/tv-bracket-app/ask/img/share.jpg">
 <meta property="og:url" content="https://min323300.github.io/tv-bracket-app/ask/">
 <meta name="theme-color" content="#f97316">
@@ -48,6 +48,35 @@ h2 small{font-size:13px;color:#ea580c;font-weight:700;margin-left:6px}
 footer{text-align:center;color:#999;font-size:13px;padding:10px 0 20px}
 .bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #eee;padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
 .bar .btns{margin:0 auto;max-width:560px}
+.form{padding:14px 16px 18px}
+.f{display:block;font-weight:700;font-size:16px;margin:0 0 18px}
+.f i{color:#ef4444;font-style:normal}
+.f span{font-weight:400;color:#888;font-size:13px}
+.f input:not([type=file]):not([type=checkbox]),.f textarea{display:block;width:100%;margin-top:6px;font:inherit;font-weight:400;font-size:17px;padding:12px 14px;border:1.5px solid #ddd;border-radius:12px;background:#fff}
+.f input:focus,.f textarea:focus{outline:0;border-color:#f97316}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chips button{font:inherit;font-size:15px;font-weight:600;padding:10px 14px;border-radius:99px;border:1.5px solid #ddd;background:#fff;color:#444}
+.chips button.on{background:#f97316;border-color:#f97316;color:#fff}
+.up{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:8px;height:56px;border:2px dashed #f9a66c;border-radius:12px;background:#fff7ef;color:#ea580c;font-weight:600;font-size:16px;cursor:pointer}
+.up.sm{height:46px;font-size:15px;margin-top:10px}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}
+.thumbs:not(:empty){margin-top:8px}
+.thumbs div{position:relative;width:72px;height:72px}
+.thumbs img{width:72px;height:72px;object-fit:cover;border-radius:10px}
+.thumbs button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:0;background:#333;color:#fff;font-size:14px;line-height:24px}
+.hp{position:absolute;left:-9999px;width:1px;height:1px}
+.agree{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:#444;margin-bottom:14px}
+.agree input{width:22px;height:22px;flex:none;accent-color:#f97316}
+.agree span{color:#888}
+.err{color:#ef4444;font-weight:700;font-size:15px;min-height:0;margin-bottom:10px}
+.err:empty{display:none}
+.submit{width:100%;border:0;font:inherit;font-size:19px;font-weight:800;cursor:pointer}
+.submit:disabled{opacity:.6}
+.done{padding:22px 18px;text-align:center;font-size:16px}
+.done b{font-size:20px;display:block;margin-bottom:6px}
+.done a{color:#ea580c;font-weight:700}
+html{scroll-behavior:smooth}
+#form{scroll-margin-top:12px}
 </style>
 </head>
 <body>
@@ -59,8 +88,8 @@ footer{text-align:center;color:#999;font-size:13px;padding:10px 0 20px}
     <h1>벽걸이 TV 설치<br><b>39,000원</b>부터</h1>
     <p class="sub">콘크리트 타공 포함, 선 정리와 셋톱박스·공유기 숨김까지 깔끔하게 해 드려요.</p>
     <div class="btns">
-      <a class="btn call" href="tel:010-5478-5289">📞 전화 문의</a>
-      <a class="btn sms" href="sms:01054785289?body=TV%20%EC%84%A4%EC%B9%98%20%EB%AC%B8%EC%9D%98%EB%93%9C%EB%A6%BD%EB%8B%88%EB%8B%A4.%0ATV%20%ED%81%AC%EA%B8%B0%3A%20%20%EC%9D%B8%EC%B9%98%0A%EB%B2%BD%20%EC%A2%85%EB%A5%98%3A%20%0A%EC%A7%80%EC%97%AD%3A%20">💬 문자 문의</a>
+      <a class="btn call" href="#form">📝 간편 문의</a>
+      <a class="btn sms" href="tel:010-5478-5289">📞 전화 문의</a>
     </div>
   </section>
 
@@ -90,12 +119,65 @@ footer{text-align:center;color:#999;font-size:13px;padding:10px 0 20px}
   </div>
   <p class="note">브라켓이 없으면 함께 준비해 드려요(브라켓 비용 별도). 벽 보강이 필요하면 사진 확인 후 따로 안내드려요.</p>
 
-  <h2>문의 방법</h2>
-  <ol class="steps">
-    <li>TV 크기와 설치할 <b>벽 사진</b>을 문자로 보내주세요</li>
-    <li>바로 정확한 견적을 알려드려요</li>
-    <li>원하시는 날짜·시간에 방문 설치</li>
-  </ol>
+  <h2 id="form">간편 문의 <small>1분이면 끝나요</small></h2>
+  <form id="ask" class="card form" novalidate>
+    <label class="f">연락처 <i>*</i>
+      <input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" required></label>
+    <label class="f">성함 <span>(선택)</span>
+      <input name="name" autocomplete="name" placeholder="예: 김OO"></label>
+
+    <div class="f">TV 모델명 <i>*</i> <span>사진이나 글 중 하나만</span>
+      <label class="up" id="upModel"><input type="file" name="modelPhoto" accept="image/*" multiple hidden>
+        📷 TV 뒷면 <b>모델명 스티커</b> 사진 올리기</label>
+      <div class="thumbs" data-for="modelPhoto"></div>
+      <input name="model" placeholder="또는 모델명 입력 (예: KQ65QC70AFXKR)">
+    </div>
+
+    <div class="f">TV 크기
+      <div class="chips" data-name="size">
+        <button type="button">43인치 이하</button><button type="button">44~55</button><button type="button">56~65</button>
+        <button type="button">66~75</button><button type="button">76~85</button><button type="button">86 이상</button><button type="button">모름</button>
+      </div></div>
+
+    <div class="f">브라켓(벽걸이 거치대) <i>*</i>
+      <div class="chips" data-name="bracket" data-required>
+        <button type="button">있어요</button><button type="button">없어요 (준비 부탁)</button><button type="button">잘 모르겠어요</button>
+      </div></div>
+
+    <div class="f">벽 종류
+      <div class="chips" data-name="wall">
+        <button type="button">콘크리트</button><button type="button">석고보드·가벽</button><button type="button">모름</button>
+      </div>
+      <label class="up sm"><input type="file" name="wallPhoto" accept="image/*" multiple hidden>📷 설치할 벽 사진 (선택)</label>
+      <div class="thumbs" data-for="wallPhoto"></div>
+    </div>
+
+    <label class="f">설치 주소 <i>*</i>
+      <input name="address" autocomplete="street-address" placeholder="예: 의정부시 OO동 OO아파트" required></label>
+
+    <label class="f">희망 날짜 <i>*</i> <span id="dow"></span>
+      <input name="date" type="date" required></label>
+
+    <div class="f">희망 시간
+      <div class="chips" data-name="time">
+        <button type="button">오전 (9~12시)</button><button type="button">오후 (12~18시)</button><button type="button">저녁 (18시 이후)</button><button type="button">아무 때나</button>
+      </div></div>
+
+    <label class="f">요청사항 <span>(선택)</span>
+      <textarea name="memo" rows="2" placeholder="예: 셋톱박스 숨김 원해요, 기존 TV 철거 필요"></textarea></label>
+
+    <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+    <label class="agree"><input type="checkbox" name="agree"> 문의 답변을 위한 연락처·주소 수집에 동의합니다. <span>(상담·시공 후 파기)</span></label>
+
+    <p class="err" id="err"></p>
+    <button class="btn call submit" type="submit">문의 보내기</button>
+  </form>
+  <div class="done card" id="done" hidden>
+    <b>✅ 문의가 접수됐어요!</b>
+    <p>확인 후 남겨주신 번호로 바로 연락드릴게요.<br>급하시면 <a href="tel:010-5478-5289">010-5478-5289</a>로 전화 주세요.</p>
+  </div>
+
 
   <div class="area">🥕 <b>당근</b>에서 "비에컴퍼니TV"를 검색해 채팅으로 문의하셔도 됩니다.</div>
 
@@ -103,8 +185,9 @@ footer{text-align:center;color:#999;font-size:13px;padding:10px 0 20px}
 </div>
 
 <div class="bar"><div class="btns">
-  <a class="btn call" href="tel:010-5478-5289">📞 전화하기</a>
-  <a class="btn sms" href="sms:01054785289">💬 문자하기</a>
+  <a class="btn call" href="#form">📝 간편 문의</a>
+  <a class="btn sms" href="tel:010-5478-5289">📞 전화하기</a>
 </div></div>
+<script src="ask.js"></script>
 </body>
 </html>
