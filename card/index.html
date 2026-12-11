@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>(주)비에스컴퍼니 배상민 대표 명함</title>
+<meta name="description" content="(주)비에스컴퍼니 배상민 대표 · 010-5478-5289 · 연락처와 명함 이미지를 바로 저장하세요.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="(주)비에스컴퍼니 배상민 대표 명함">
+<meta property="og:description" content="연락처 저장 · 명함 이미지 저장 · 전화 · 문자">
+<meta property="og:image" content="https://min323300.github.io/tv-bracket-app/card/og.jpg">
+<meta property="og:url" content="https://min323300.github.io/tv-bracket-app/card/">
+<meta name="theme-color" content="#f97316">
+<link rel="icon" href="logo.png">
+<link rel="apple-touch-icon" href="logo.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:#222;background:#f6f6f6;line-height:1.5;word-break:keep-all}
+.wrap{max-width:520px;margin:0 auto;padding:20px 16px 32px}
+.card{width:100%;display:block;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.12);background:#fff}
+h1{font-size:22px;font-weight:800;margin:20px 0 2px}
+.sub{color:#666;font-size:15px;margin-bottom:18px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:58px;border-radius:14px;font:inherit;font-size:18px;font-weight:800;text-decoration:none;border:0;cursor:pointer;margin-bottom:10px}
+.main{background:#f97316;color:#fff}
+.line{background:#fff;color:#f97316;border:2px solid #f97316}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row .btn{background:#fff;color:#333;border:1.5px solid #ddd;font-size:17px}
+.tip{display:none;background:#fff7ef;color:#9a3412;border-radius:12px;padding:12px 14px;font-size:15px;margin:4px 0 12px}
+.tip.show{display:block}
+footer{text-align:center;color:#999;font-size:13px;margin-top:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <img class="card" id="cardImg" src="bs-card.jpg" alt="(주)비에스컴퍼니 배상민 대표 명함">
+
+  <h1>배상민 대표</h1>
+  <p class="sub">(주)비에스컴퍼니 · 010-5478-5289</p>
+
+  <a class="btn main" href="bs.vcf" download="배상민_비에스컴퍼니.vcf">📇 연락처 저장</a>
+  <a class="btn line" id="saveImg" href="bs-card.jpg" download="비에스컴퍼니_배상민_명함.jpg">🖼 명함 이미지 저장</a>
+  <p class="tip" id="tip">위 명함 이미지를 <b>길게 눌러</b> <b>"사진 앱에 저장"</b>을 선택하세요.</p>
+
+  <div class="row">
+    <a class="btn" href="tel:010-5478-5289">📞 전화</a>
+    <a class="btn" href="sms:010-5478-5289">💬 문자</a>
+  </div>
+
+  <footer>(주)비에스컴퍼니 · hypo3300@naver.com</footer>
+</div>
+<script>
+(function () {
+  var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!isIOS) return;
+  // 아이폰: 공유 시트의 "이미지 저장"으로 사진 앱에 저장
+  document.getElementById('saveImg').addEventListener('click', function (e) {
+    e.preventDefault();
+    fetch('bs-card.jpg').then(function (r) { return r.blob(); }).then(function (b) {
+      var file = new File([b], '비에스컴퍼니_배상민_명함.jpg', { type: 'image/jpeg' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        return navigator.share({ files: [file] });
+      }
+      throw new Error('no share');
+    }).catch(function (err) {
+      if (err && err.name === 'AbortError') return;
+      document.getElementById('tip').classList.add('show');
+      document.getElementById('cardImg').scrollIntoView({ behavior: 'smooth' });
+    });
+  });
+})();
+</script>
+</body>
+</html>
