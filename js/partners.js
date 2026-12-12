@@ -2,6 +2,7 @@
    - 업체마다 고유 코드를 만들고 문의 페이지 링크(ask/?ref=코드)를 전달
    - 그 링크로 들어온 문의는 시트 동기화 때 자동으로 고객 목록에 들어오고 소개업체가 붙음
    - 소개비는 '시공완료'된 건에만 생기며, 정산 완료 여부를 건별로 체크 */
+const PARTNER_TYPES = ['이삿짐센터', '통신사', '입주청소업체', '인테리어', '기타']; // 업종
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 헷갈리는 0·O·1·I 제외
 
 function normName(s) { return String(s || '').replace(/[\s()㈜·.\-_]|주식회사|\(주\)/g, '').toLowerCase(); }
@@ -157,20 +158,27 @@ const PartnersView = {
         <div class="money-row mt"><span>새 업체 기본 소개비<br><small class="muted">시공 완료 1건당</small></span><input class="input money" id="refFee" value="${moneyVal(s.refFee)}"></div>
         <button class="btn primary block mt" id="addPartner">＋ 소개업체 추가</button>
       </section>
+      ${ps.length ? `<div class="chips" id="ptFilter" style="margin-bottom:10px">
+        ${['', ...PARTNER_TYPES].map(t => { const c = t ? ps.filter(p => (p.type || '기타') === t).length : ps.length;
+          return t && !c ? '' : `<button type="button" class="chip sm ${this.type === t ? 'on' : ''}" data-ptype="${esc(t)}">${t ? esc(t) : '전체'} ${c}</button>`; }).join('')}
+      </div>` : ''}
       <div class="list">
-        ${ps.map(p => {
+        ${ps.filter(p => !this.type || (p.type || '기타') === this.type).map(p => {
           const st = Partners.stats(p.id);
           return `<div class="card partner">
             <a class="row" href="#partner/${esc(p.id)}" style="text-decoration:none;color:inherit">
-              <b style="font-size:18px;flex:1">${esc(p.name)}</b><span class="badge src">코드 ${esc(p.code)}</span></a>
+              <b style="font-size:18px;flex:1">${esc(p.name)}</b><span class="badge src">${esc(p.type || '기타')}</span></a>
+            <div class="small muted">코드 ${esc(p.code)}${p.phone ? ' · ' + esc(p.phone) : ''}</div>
             <div class="small muted">소개 ${st.count}건 · 시공완료 ${st.done}건 · 소개비 ${won(p.fee)}/건</div>
             ${st.unpaid ? `<div class="small" style="color:var(--orange-dark,#ea580c);font-weight:700">미정산 ${won(st.unpaid)} (${st.unpaidCount}건)</div>` : ''}
             <div class="grid2 mt">
               <button class="btn sm" data-copy="${esc(p.id)}">🔗 링크 복사</button>
               <a class="btn sm" href="#partner/${esc(p.id)}">📱 QR·링크·정산</a>
+              <button class="btn sm" data-pedit="${esc(p.id)}">✏️ 수정</button>
+              <button class="btn sm danger" data-pdel="${esc(p.id)}">🗑️ 삭제</button>
             </div>
           </div>`;
-        }).join('') || '<div class="empty">아직 등록한 소개업체가 없습니다.<br>위의 [소개업체 추가]로 이삿짐센터·인테리어 업체 등을 등록하세요.</div>'}
+        }).join('') || '<div class="empty">아직 등록한 소개업체가 없습니다.<br>위의 [소개업체 추가]로 이삿짐센터·통신사·입주청소 업체 등을 등록하세요.</div>'}
       </div>
       ${orphan.length ? `<section class="card"><h2>등록 안 된 코드로 들어온 문의</h2>
         <p class="small muted">이 코드로 업체를 추가하면 자동으로 연결됩니다.</p>
@@ -181,7 +189,29 @@ const PartnersView = {
     el.addEventListener('click', e => {
       const id = e.target.closest('[data-copy]')?.dataset.copy;
       if (id) this.share(Partners.get(id));
+      const t = e.target.closest('[data-ptype]');
+      if (t) { this.type = t.dataset.ptype; this.render(el); }
+      const ed = e.target.closest('[data-pedit]')?.dataset.pedit;
+      if (ed) this.edit(ed, () => this.render(el));
+      const dl = e.target.closest('[data-pdel]')?.dataset.pdel;
+      if (dl) this.drop(Partners.get(dl), () => this.render(el));
     });
+  },
+  type: '',
+
+  /* 업체 삭제: 링크는 더 이상 업체로 연결되지 않고, 지난 소개 기록은 업체명 그대로 남음 */
+  async drop(p, after) {
+    if (!p) return;
+    const st = Partners.stats(p.id);
+    const msg = [`"${p.name}"을(를) 삭제할까요?`, '이 업체 링크로 들어온 문의는 더 이상 업체로 연결되지 않습니다.',
+      st.count && `이미 기록된 소개 ${st.count}건은 고객 목록에 업체명 그대로 남습니다.`,
+      st.unpaid && `⚠ 아직 정산 안 한 소개비 ${won(st.unpaid)}(${st.unpaidCount}건)이 있습니다. 삭제하면 업체 화면에서 정산할 수 없으니 먼저 정산하세요.`].filter(Boolean).join('\n');
+    if (!(await confirmBox(msg))) return;
+    const s = Store.settings;
+    s.partners = s.partners.filter(x => x.id !== p.id);
+    this.touch(); toast('삭제했습니다');
+    if (location.hash !== '#partners') location.hash = '#partners';
+    else after && after();
   },
 
   touch() { Store.data.meta.settingsAt = new Date().toISOString(); Store.save(); },
@@ -197,9 +227,12 @@ const PartnersView = {
 
   edit(id, after) {
     const s = Store.settings, old = Partners.get(id);
-    const p = old ? { ...old } : { id: '', name: '', code: Partners.newCode(), fee: num(s.refFee), phone: '', source: s.sources.includes('이삿짐센터') ? '이삿짐센터' : '', memo: '', bank: '', account: '', holder: '' };
+    const p = old ? { ...old } : { id: '', name: '', code: Partners.newCode(), fee: num(s.refFee), phone: '', type: this.type || '이삿짐센터', memo: '', bank: '', account: '', holder: '' };
+    if (!p.type) p.type = PARTNER_TYPES.includes(p.source) ? p.source : '기타';
     openModal(`
       <h2>${old ? '✏️ 소개업체 수정' : '🤝 소개업체 추가'}</h2>
+      <div class="field"><span class="lbl">업종</span>
+        <div class="chips" id="pType">${PARTNER_TYPES.map(t => `<button type="button" class="chip sm ${p.type === t ? 'on' : ''}" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>
       <label class="field"><span>업체명</span><input class="input" id="pName" value="${esc(p.name)}" placeholder="예: 의정부 OO이삿짐센터"></label>
       <label class="field"><span>업체 전화번호 (입력하면 링크 코드가 자동으로 만들어져요)</span><input class="input" id="pPhone" type="tel" inputmode="tel" value="${esc(p.phone)}" placeholder="010-0000-0000"></label>
       <div class="grid2">
@@ -207,7 +240,7 @@ const PartnersView = {
         <label class="field"><span>소개비 (시공 1건당)</span><input class="input money" id="pFee" value="${moneyVal(p.fee)}"></label>
       </div>
       <div class="grid2">
-        <label class="field"><span>문의 경로로 표시</span><select class="input" id="pSource"><option value="">선택 안 함</option>${s.sources.map(x => `<option ${p.source === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+        
       </div>
       <div class="field"><span class="lbl">소개비 받을 계좌 <small class="muted">(이 기기와 내 구글 시트에만 저장)</small></span>
         <div class="grid2">
@@ -234,17 +267,13 @@ const PartnersView = {
         const c = Partners.codeFromPhone(e.target.value, p.id);
         if (c) { $('#pCode', sheet).value = c; showLink(); }
       };
-      if (!old) setTimeout(() => $('#pName', sheet).focus(), 50);
+      if (!old) setTimeout(() => { if (!sheet.contains(document.activeElement)) $('#pName', sheet).focus(); }, 50);
       sheet.onclick = async e => {
         const a = e.target.closest('[data-a]')?.dataset.a;
         if (a === 'close') closeModal();
-        if (a === 'del') {
-          const st = Partners.stats(old.id);
-          if (!(await confirmBox(`"${old.name}"을(를) 삭제할까요?\n이 업체 링크는 더 이상 업체로 연결되지 않습니다.${st.count ? `\n(이미 기록된 소개 ${st.count}건은 업체명 그대로 남습니다)` : ''}`))) return;
-          s.partners = s.partners.filter(x => x.id !== old.id);
-          this.touch(); toast('삭제했습니다');
-          location.hash = '#partners'; after && after();
-        }
+        const tb = e.target.closest('[data-t]');
+        if (tb) { p.type = tb.dataset.t; $$('[data-t]', sheet).forEach(b => b.classList.toggle('on', b === tb)); return; }
+        if (a === 'del') { closeModal(); this.drop(old, after); return; }
         if (a !== 'save') return;
         const name = $('#pName', sheet).value.trim();
         const code = Partners.cleanCode($('#pCode', sheet).value);
@@ -254,8 +283,9 @@ const PartnersView = {
         if (same && same.id !== p.id) { toast(`"${same.name}"이(가) 이미 쓰는 코드입니다`); return; }
         if (old && old.code !== code && Partners.stats(old.id).count &&
           !(await confirmBox(`코드를 바꾸면 이미 업체에 보낸 예전 링크(${old.code})는 이 업체로 연결되지 않습니다. 바꿀까요?`))) return;
-        Object.assign(p, { name, code, fee: num($('#pFee', sheet).value), phone: fmtPhone($('#pPhone', sheet).value.trim()), source: $('#pSource', sheet).value, memo: $('#pMemo', sheet).value.trim(),
+        Object.assign(p, { name, code, fee: num($('#pFee', sheet).value), phone: fmtPhone($('#pPhone', sheet).value.trim()), type: p.type, source: p.type, memo: $('#pMemo', sheet).value.trim(),
           bank: $('#pBank', sheet).value.trim(), holder: $('#pHolder', sheet).value.trim(), account: $('#pAccount', sheet).value.trim() });
+        if (p.type !== '기타' && !s.sources.includes(p.type)) s.sources.push(p.type); // 문의 경로 통계에도 업종별로 잡히게
         if (old) Object.assign(old, p);
         else { p.id = 'p' + uid(); p.createdAt = new Date().toISOString(); s.partners.push(p); }
         // 업체명이 바뀌면 기존 기록의 표시 이름도 맞춤
@@ -278,7 +308,7 @@ const PartnersView = {
     el.innerHTML = `
       <a class="btn sm" href="#partners" style="margin-bottom:10px">◀ 소개업체 목록</a>
       <section class="card">
-        <div class="row"><h2 style="flex:1;margin:0">${esc(p.name)}</h2><button class="btn sm" id="pEdit">✏️ 수정</button></div>
+        <div class="row"><h2 style="flex:1;margin:0">${esc(p.name)} <span class="badge src">${esc(p.type || '기타')}</span></h2><button class="btn sm" id="pEdit">✏️ 수정</button><button class="btn sm danger" id="pDel" aria-label="업체 삭제">🗑️ 삭제</button></div>
         <div class="small muted mt">코드 <b>${esc(p.code)}</b> · 소개비 ${won(p.fee)}/건${p.phone ? ` · <a href="tel:${phoneKey(p.phone)}">${esc(p.phone)}</a>` : ''}${p.memo ? `<br>${esc(p.memo)}` : ''}</div>
         ${p.account ? `<div class="row small mt" style="background:#f7f7f7;padding:8px 10px;border-radius:10px">
           <span style="flex:1">💳 ${esc([p.bank, p.account, p.holder && '(' + p.holder + ')'].filter(Boolean).join(' '))}</span>
@@ -317,6 +347,7 @@ const PartnersView = {
       </section>`;
     bindMoneyInputs(el);
     $('#pEdit', el).onclick = () => this.edit(p.id, () => App.render());
+    $('#pDel', el).onclick = () => this.drop(p);
     $('#pShare', el).onclick = () => this.share(p);
     $('#pCopyLink', el).onclick = async () => { await copyText(Partners.link(p)); toast('링크를 복사했습니다'); };
     const qrCv = this.qrCard(p);
