@@ -25,12 +25,13 @@ const Partners = {
     while (this.byCode(c));
     return c;
   },
-  /* 업체 전화번호로 코드 만들기: 010-1234-5678 → 12345678 (이미 쓰는 번호면 뒤에 B, C…) */
+  /* 업체 전화번호로 코드 만들기: BSC + 번호 (010-1234-5678 → BSC12345678, 이미 쓰는 번호면 뒤에 B, C…) */
   codeFromPhone(phone, selfId) {
     const d = String(phone || '').replace(/\D/g, '').replace(/^010/, '').replace(/^0/, '');
     if (d.length < 7) return '';
-    let c = d, i = 0;
-    while (true) { const o = this.byCode(c); if (!o || o.id === selfId) return c; c = d + 'BCDEFGHJK'[i++]; }
+    const base = 'BSC' + d;
+    let c = base, i = 0;
+    while (true) { const o = this.byCode(c); if (!o || o.id === selfId) return c; c = base + 'BCDEFGHJK'[i++]; }
   },
   cleanCode(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 20); },
   /* 문의 페이지 주소: 앱 주소 기준 ask/?ref=코드 */
@@ -196,7 +197,7 @@ const PartnersView = {
 
   edit(id, after) {
     const s = Store.settings, old = Partners.get(id);
-    const p = old ? { ...old } : { id: '', name: '', code: Partners.newCode(), fee: num(s.refFee), phone: '', source: s.sources.includes('이삿짐센터') ? '이삿짐센터' : '', memo: '' };
+    const p = old ? { ...old } : { id: '', name: '', code: Partners.newCode(), fee: num(s.refFee), phone: '', source: s.sources.includes('이삿짐센터') ? '이삿짐센터' : '', memo: '', bank: '', account: '', holder: '' };
     openModal(`
       <h2>${old ? '✏️ 소개업체 수정' : '🤝 소개업체 추가'}</h2>
       <label class="field"><span>업체명</span><input class="input" id="pName" value="${esc(p.name)}" placeholder="예: 의정부 OO이삿짐센터"></label>
@@ -208,7 +209,14 @@ const PartnersView = {
       <div class="grid2">
         <label class="field"><span>문의 경로로 표시</span><select class="input" id="pSource"><option value="">선택 안 함</option>${s.sources.map(x => `<option ${p.source === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
       </div>
-      <label class="field"><span>메모 (정산 계좌 등)</span><input class="input" id="pMemo" value="${esc(p.memo)}"></label>
+      <div class="field"><span class="lbl">소개비 받을 계좌 <small class="muted">(이 기기와 내 구글 시트에만 저장)</small></span>
+        <div class="grid2">
+          <input class="input" id="pBank" value="${esc(p.bank || '')}" placeholder="은행 (예: 국민)">
+          <input class="input" id="pHolder" value="${esc(p.holder || '')}" placeholder="예금주">
+        </div>
+        <input class="input mt" id="pAccount" inputmode="numeric" value="${esc(p.account || '')}" placeholder="계좌번호">
+      </div>
+      <label class="field"><span>메모</span><input class="input" id="pMemo" value="${esc(p.memo)}"></label>
       <p class="small muted" id="pLink"></p>
       <div class="grid2 mt">
         <button type="button" class="btn" data-a="close">닫기</button>
@@ -246,7 +254,8 @@ const PartnersView = {
         if (same && same.id !== p.id) { toast(`"${same.name}"이(가) 이미 쓰는 코드입니다`); return; }
         if (old && old.code !== code && Partners.stats(old.id).count &&
           !(await confirmBox(`코드를 바꾸면 이미 업체에 보낸 예전 링크(${old.code})는 이 업체로 연결되지 않습니다. 바꿀까요?`))) return;
-        Object.assign(p, { name, code, fee: num($('#pFee', sheet).value), phone: fmtPhone($('#pPhone', sheet).value.trim()), source: $('#pSource', sheet).value, memo: $('#pMemo', sheet).value.trim() });
+        Object.assign(p, { name, code, fee: num($('#pFee', sheet).value), phone: fmtPhone($('#pPhone', sheet).value.trim()), source: $('#pSource', sheet).value, memo: $('#pMemo', sheet).value.trim(),
+          bank: $('#pBank', sheet).value.trim(), holder: $('#pHolder', sheet).value.trim(), account: $('#pAccount', sheet).value.trim() });
         if (old) Object.assign(old, p);
         else { p.id = 'p' + uid(); p.createdAt = new Date().toISOString(); s.partners.push(p); }
         // 업체명이 바뀌면 기존 기록의 표시 이름도 맞춤
@@ -271,6 +280,9 @@ const PartnersView = {
       <section class="card">
         <div class="row"><h2 style="flex:1;margin:0">${esc(p.name)}</h2><button class="btn sm" id="pEdit">✏️ 수정</button></div>
         <div class="small muted mt">코드 <b>${esc(p.code)}</b> · 소개비 ${won(p.fee)}/건${p.phone ? ` · <a href="tel:${phoneKey(p.phone)}">${esc(p.phone)}</a>` : ''}${p.memo ? `<br>${esc(p.memo)}` : ''}</div>
+        ${p.account ? `<div class="row small mt" style="background:#f7f7f7;padding:8px 10px;border-radius:10px">
+          <span style="flex:1">💳 ${esc([p.bank, p.account, p.holder && '(' + p.holder + ')'].filter(Boolean).join(' '))}</span>
+          <button class="btn sm" id="pAcct">계좌 복사</button></div>` : '<div class="small muted mt">💳 계좌 미등록 · ✏️ 수정에서 입력</div>'}
         <div class="small mt" style="word-break:break-all;background:var(--orange-soft,#fff3e8);padding:8px 10px;border-radius:10px">${esc(Partners.link(p))}</div>
         <button class="btn block mt" id="pShare">🔗 전용 링크 복사 · 보내기</button>
         <div class="stats mt">
@@ -298,6 +310,8 @@ const PartnersView = {
     bindMoneyInputs(el);
     $('#pEdit', el).onclick = () => this.edit(p.id, () => App.render());
     $('#pShare', el).onclick = () => this.share(p);
+    const ac = $('#pAcct', el);
+    if (ac) ac.onclick = async () => { await copyText(`${p.bank || ''} ${p.account}`.trim()); toast('계좌번호를 복사했습니다. 은행 앱에 붙여넣으세요'); };
     const payAll = $('#pPayAll', el);
     if (payAll) payAll.onclick = async () => {
       const sum = unpaid.reduce((a, q) => a + Partners.fee(q), 0);
