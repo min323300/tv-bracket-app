@@ -25,6 +25,13 @@ const Partners = {
     while (this.byCode(c));
     return c;
   },
+  /* 업체 전화번호로 코드 만들기: 010-1234-5678 → 12345678 (이미 쓰는 번호면 뒤에 B, C…) */
+  codeFromPhone(phone, selfId) {
+    const d = String(phone || '').replace(/\D/g, '').replace(/^010/, '').replace(/^0/, '');
+    if (d.length < 7) return '';
+    let c = d, i = 0;
+    while (true) { const o = this.byCode(c); if (!o || o.id === selfId) return c; c = d + 'BCDEFGHJK'[i++]; }
+  },
   cleanCode(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 20); },
   /* 문의 페이지 주소: 앱 주소 기준 ask/?ref=코드 */
   link(p) {
@@ -193,13 +200,13 @@ const PartnersView = {
     openModal(`
       <h2>${old ? '✏️ 소개업체 수정' : '🤝 소개업체 추가'}</h2>
       <label class="field"><span>업체명</span><input class="input" id="pName" value="${esc(p.name)}" placeholder="예: 의정부 OO이삿짐센터"></label>
+      <label class="field"><span>업체 전화번호 (입력하면 링크 코드가 자동으로 만들어져요)</span><input class="input" id="pPhone" type="tel" inputmode="tel" value="${esc(p.phone)}" placeholder="010-0000-0000"></label>
       <div class="grid2">
-        <label class="field"><span>고유 코드 (링크에 들어감)</span><input class="input" id="pCode" value="${esc(p.code)}" autocapitalize="characters" autocomplete="off"></label>
+        <label class="field"><span>링크 코드</span><input class="input" id="pCode" value="${esc(p.code)}" autocapitalize="characters" autocomplete="off"></label>
         <label class="field"><span>소개비 (시공 1건당)</span><input class="input money" id="pFee" value="${moneyVal(p.fee)}"></label>
       </div>
       <div class="grid2">
         <label class="field"><span>문의 경로로 표시</span><select class="input" id="pSource"><option value="">선택 안 함</option>${s.sources.map(x => `<option ${p.source === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
-        <label class="field"><span>업체 연락처 (선택)</span><input class="input" id="pPhone" type="tel" value="${esc(p.phone)}" placeholder="010-0000-0000"></label>
       </div>
       <label class="field"><span>메모 (정산 계좌 등)</span><input class="input" id="pMemo" value="${esc(p.memo)}"></label>
       <p class="small muted" id="pLink"></p>
@@ -211,7 +218,14 @@ const PartnersView = {
       bindMoneyInputs(sheet);
       const showLink = () => { $('#pLink', sheet).textContent = '링크: ' + Partners.link({ code: Partners.cleanCode($('#pCode', sheet).value) || 'CODE' }); };
       showLink();
-      $('#pCode', sheet).oninput = showLink;
+      // 새 업체이거나 코드를 직접 고치지 않았으면 전화번호를 따라 코드가 바뀜 (이미 보낸 링크가 있는 업체는 그대로)
+      let auto = !old || !Partners.stats(old.id).count && (old.code === Partners.codeFromPhone(old.phone, old.id) || !old.phone);
+      $('#pCode', sheet).oninput = () => { auto = false; showLink(); };
+      $('#pPhone', sheet).oninput = e => {
+        if (!auto) return;
+        const c = Partners.codeFromPhone(e.target.value, p.id);
+        if (c) { $('#pCode', sheet).value = c; showLink(); }
+      };
       if (!old) setTimeout(() => $('#pName', sheet).focus(), 50);
       sheet.onclick = async e => {
         const a = e.target.closest('[data-a]')?.dataset.a;
