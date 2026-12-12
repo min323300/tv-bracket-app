@@ -15,11 +15,15 @@ const SECRET_TOKEN = '여기에-나만-아는-비밀키-입력';
 const SHEETS = {
   quotes: {
     name: '견적',
-    head: ['견적번호', '작성일', '상태', '고객명', '연락처', '주소', 'TV크기', '모델명', '벽체', '공법', '방문일', '방문시간', '시공완료일', '총액', '특이사항', '수정시각'],
-    row: q => q.deleted ? ['', '', '삭제됨', '', '', '', '', '', '', '', '', '', '', '', '', q.updatedAt] : [
+    head: ['견적번호', '작성일', '상태', '고객명', '연락처', '주소', 'TV크기', '모델명', '벽체', '공법', '방문일', '방문시간', '시공완료일', '총액', '특이사항', '소개업체', '소개비', '소개비정산', '수정시각'],
+    row: q => q.deleted ? ['', '', '삭제됨', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', q.updatedAt] : [
       q.no, q.date, q.status, (q.customer || {}).name, (q.customer || {}).phone ? "'" + q.customer.phone : '', (q.customer || {}).address,
       (q.calc || {}).sizeLabel, q.tvModel, (q.calc || {}).wallName, q.method === 'nodrill' ? '무타공' : '타공',
-      q.visitDate, q.visitTime, q.doneDate || '', q.total, q.conditions, q.updatedAt]
+      q.visitDate, q.visitTime, q.doneDate || '', q.total, q.conditions,
+      q.partnerId ? q.partnerName || '' : (q.refCode ? '코드 ' + q.refCode : ''),
+      q.partnerId ? Number(q.refFee) || 0 : '',
+      q.partnerId ? (q.status !== '시공완료' ? '시공 전' : q.refPaid ? '정산완료 ' + (q.refPaidDate || '') : '미정산') : '',
+      q.updatedAt]
   },
   ledger: {
     name: '브라켓매입판매',
@@ -35,6 +39,7 @@ const SHEETS = {
   }
 };
 const META_SHEET = '_앱설정';
+const INQUIRY_SHEET = '문의접수'; // 문의 페이지(소개업체 링크 포함)로 들어온 문의 – inquiry-telegram.gs 가 기록
 const CHUNK = 40000; // 셀 하나에 5만 자까지만 들어가므로 나눠서 저장
 
 function doGet() {
@@ -101,6 +106,7 @@ function pull(ss) {
       try { out[kind].push(JSON.parse(r[0])); } catch (e) { /* 손상된 행 건너뜀 */ }
     });
   });
+  out.inquiries = readInquiries(ss);
   const ms = ss.getSheetByName(META_SHEET);
   if (ms && ms.getLastRow() > 0) {
     try {
@@ -109,4 +115,23 @@ function pull(ss) {
     } catch (e) { /* 무시 */ }
   }
   return out;
+}
+
+/* 문의접수 시트의 최근 60일 문의 → 앱이 고객 목록으로 가져감 (한 번 가져간 문의는 앱이 기억) */
+function readInquiries(ss) {
+  const sh = ss.getSheetByName(INQUIRY_SHEET);
+  if (!sh || sh.getLastRow() < 2) return [];
+  const vals = sh.getRange(1, 1, sh.getLastRow(), sh.getLastColumn()).getValues();
+  const head = vals.shift().map(String);
+  const col = name => head.indexOf(name);
+  const keys = { id: '문의ID', at: '접수시각', ref: '소개코드', refName: '소개업체(고객 입력)', name: '이름', phone: '연락처', address: '주소',
+    model: '모델명', size: 'TV크기', bracket: '브라켓', wall: '벽', date: '희망날짜', time: '희망시간', memo: '요청사항', photos: '사진' };
+  const since = Date.now() - 60 * 86400000;
+  return vals.slice(-300).map(r => {
+    const o = {};
+    Object.keys(keys).forEach(k => { const i = col(keys[k]); o[k] = i < 0 ? '' : r[i]; });
+    o.at = o.at instanceof Date ? o.at.toISOString() : String(o.at || '');
+    o.phone = String(o.phone || '').replace(/^'/, '');
+    return o;
+  }).filter(o => o.id && (!o.at || new Date(o.at).getTime() >= since || isNaN(new Date(o.at).getTime())));
 }

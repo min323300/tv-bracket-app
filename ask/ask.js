@@ -6,6 +6,24 @@ const PHONE = '01054785289';
 const MAX_PHOTOS = 4;
 
 const form = document.getElementById('ask');
+
+// 소개업체 전용 링크(?ref=코드): 코드를 60일 동안 기억해서 나중에 다시 들어와 문의해도 그 업체 소개로 접수
+const REF_KEY = 'bs.ref';
+const REF_DAYS = 60;
+function readRef() {
+  const fromUrl = (new URLSearchParams(location.search).get('ref') || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 20);
+  try {
+    if (fromUrl) { localStorage.setItem(REF_KEY, JSON.stringify({ code: fromUrl, at: Date.now() })); return fromUrl; }
+    const saved = JSON.parse(localStorage.getItem(REF_KEY) || 'null');
+    if (saved && saved.code && Date.now() - saved.at < REF_DAYS * 86400000) return saved.code;
+  } catch { /* 저장 공간을 못 쓰는 브라우저 */ }
+  return fromUrl;
+}
+const REF = readRef();
+if (REF) {
+  document.getElementById('refNote').hidden = false;
+  document.getElementById('refAsk').hidden = true; // 링크로 이미 알기 때문에 묻지 않음
+}
 const errBox = document.getElementById('err');
 const photos = { modelPhoto: [], wallPhoto: [] };
 let busy = 0; // 사진 줄이는 중인 개수
@@ -111,6 +129,7 @@ function collect() {
     phone: v('phone'), name: v('name'), model: v('model'), address: v('address'),
     date: dateText(), time: picked.time || '', size: picked.size || '', bracket: picked.bracket || '',
     wall: picked.wall || '', memo: v('memo'), website: v('website'),
+    ref: REF, refName: REF ? '' : v('refName'),
     photos: [
       ...photos.modelPhoto.map(data => ({ label: '모델명', data })),
       ...photos.wallPhoto.map(data => ({ label: '벽', data }))
@@ -133,7 +152,8 @@ function check(d) {
 function smsFallback(d) {
   const body = ['[TV 설치 문의]', `연락처: ${d.phone}`, d.name && `성함: ${d.name}`, `주소: ${d.address}`,
     `모델명: ${d.model || '(사진 따로 보낼게요)'}`, d.size && `크기: ${d.size}`, `브라켓: ${d.bracket}`,
-    d.wall && `벽: ${d.wall}`, `희망: ${d.date} ${d.time}`, d.memo && `요청: ${d.memo}`].filter(Boolean).join('\n');
+    d.wall && `벽: ${d.wall}`, `희망: ${d.date} ${d.time}`, d.memo && `요청: ${d.memo}`,
+    d.ref && `소개 코드: ${d.ref}`, d.refName && `소개 업체: ${d.refName}`].filter(Boolean).join('\n');
   return `sms:${PHONE}?body=${encodeURIComponent(body)}`;
 }
 

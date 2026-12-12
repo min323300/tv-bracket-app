@@ -35,6 +35,8 @@ function defaultSettings() {
     qrDetailNote: '※ 출장비 포함 · 벽 상태에 따라 보강이 필요하면 미리 안내드려요.',
     workers: ['본인'], // 시공자 (직원·하청 업체 추가)
     sources: ['당근', '네이버', '이삿짐센터', '유통업체', '지인 소개', '기타'], // 고객 유입 경로
+    partners: [], // 소개업체(제휴): { id, name, code, fee, phone, source, memo }
+    refFee: 10000, // 새 소개업체의 기본 소개비 (시공 완료 1건당)
     alarm: { orangeHours: 3, redMinutes: 60, on: true },
     sheet: { url: '', token: '', auto: true }
   };
@@ -66,6 +68,8 @@ const Store = {
     if (d.settings.noDrillPrice === 30000) d.settings.noDrillPrice = 200000; // 예전 임시값 교체
     if (!Array.isArray(d.settings.workers)) d.settings.workers = defaultSettings().workers;
     if (!Array.isArray(d.settings.sources)) d.settings.sources = defaultSettings().sources;
+    if (!Array.isArray(d.settings.partners)) d.settings.partners = [];
+    if (d.settings.refFee == null) d.settings.refFee = 10000;
     d.settings.alarm = Object.assign(defaultSettings().alarm, d.settings.alarm || {});
     if (!d.meta.wallPrice2) { // 가벽·석고보드 10,000 → 20,000 (사용자 요청, 1회만)
       d.settings.walls.forEach(w => { if ((w.id === 'partition' || w.id === 'gypsum') && w.price === 10000) w.price = 20000; });

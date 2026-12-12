@@ -1,5 +1,5 @@
 /* 앱 시작 · 화면 이동 · 홈 화면 */
-const APP_VERSION = '1.6.2';
+const APP_VERSION = '1.7.0';
 
 const App = {
   installEvt: null,
@@ -13,6 +13,8 @@ const App = {
     customer: { title: '고객 이력', tab: 'customers', render: (el, arg) => CustomersView.renderDetail(el, arg) },
     schedule: { title: '일정', tab: 'schedule', render: el => ScheduleView.render(el) },
     sales: { title: '매출 관리', tab: 'sales', render: el => SalesView.render(el) },
+    partners: { title: '소개업체 · 소개비', tab: 'sales', render: el => PartnersView.render(el) },
+    partner: { title: '소개 내역', tab: 'sales', render: (el, arg) => PartnersView.renderDetail(el, arg) },
     settings: { title: '설정', tab: 'settings', render: el => SettingsView.render(el) }
   },
 

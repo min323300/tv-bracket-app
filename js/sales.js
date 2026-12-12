@@ -58,10 +58,11 @@ const SalesView = {
     const expTotal = Object.values(byCat).reduce((a, b) => a + b, 0);
     const vat = done.reduce((a, q) => a + (q.calc?.vatMode && q.calc.vatMode !== 'none' ? num(q.calc.vat) : 0), 0);
     const revenue = install + bracketSales;
+    const refFee = done.reduce((a, q) => a + Partners.fee(q), 0); // 소개업체 소개비 (시공완료 건)
     return {
       done, count: done.length, install, bracketSales, revenue, purchase, byCat, expTotal, vat,
       avg: done.length ? Math.round(install / done.length) : 0,
-      subPay, profit: revenue - vat - purchase - expTotal - subPay
+      subPay, refFee, profit: revenue - vat - purchase - expTotal - subPay - refFee
     };
   },
 
@@ -88,6 +89,7 @@ const SalesView = {
           <tr><td>중고·신품 브라켓 판매</td><td>${won(m.bracketSales)}</td></tr>
           ${m.vat ? `<tr class="disc"><td>부가세 (납부 예정)</td><td>-${won(m.vat)}</td></tr>` : ''}
           ${m.subPay ? `<tr class="disc"><td>하청 지급</td><td>-${won(m.subPay)}</td></tr>` : ''}
+          ${m.refFee ? `<tr class="disc"><td>소개업체 소개비</td><td>-${won(m.refFee)}</td></tr>` : ''}
           <tr class="disc"><td>브라켓 매입</td><td>-${won(m.purchase)}</td></tr>
           ${EXPENSE_CATS.map(c => `<tr class="disc"><td>${c}</td><td>-${won(m.byCat[c])}</td></tr>`).join('')}
           <tr class="total"><td>예상 수익</td><td>${won(m.profit)}</td></tr>
@@ -100,6 +102,11 @@ const SalesView = {
       <section class="card">
         <h2>시공 시간 · 시공자별 (${r.label})</h2>
         ${WorkLog.statsHtml(m.done)}
+      </section>
+      <section class="card">
+        <h2>🤝 소개업체 · 소개비</h2>
+        ${(() => { const u = Partners.unpaidTotal(); return `<p class="small">${Partners.list().length ? `등록 업체 ${Partners.list().length}곳 · 미정산 <b>${won(u.amount)}</b> (${u.count}건)` : '업체별 전용 예약 링크를 만들면 소개 고객과 소개비가 자동으로 정리됩니다.'}</p>`; })()}
+        <a class="btn block" href="#partners">소개업체 관리 · 정산</a>
       </section>
       <section class="card">
         <h2>문의 경로별 (${r.label})</h2>
@@ -352,12 +359,13 @@ const SalesView = {
     };
     let head, rows;
     if (kind === 'quotes') {
-      head = ['견적번호', '작성일', '상태', '문의경로', '고객명', '연락처', '주소', 'TV크기', '모델명', '벽체', '공법', '방문일', '방문시간', '시공완료일', '할인', '부가세', '총액', '항목내역', '특이사항', '메모', '시공자', '시공시작', '시공종료', '소요(분)', '하청지급액'];
+      head = ['견적번호', '작성일', '상태', '문의경로', '고객명', '연락처', '주소', 'TV크기', '모델명', '벽체', '공법', '방문일', '방문시간', '시공완료일', '할인', '부가세', '총액', '항목내역', '특이사항', '메모', '시공자', '시공시작', '시공종료', '소요(분)', '하청지급액', '소개업체', '소개코드', '소개비', '소개비정산'];
       rows = Store.list('quotes').sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(q => [
         q.no, q.date, q.status, q.source || '', q.customer.name, fmtPhone(q.customer.phone), q.customer.address, q.calc?.sizeLabel, q.tvModel,
         q.calc?.wallName, q.method === 'nodrill' ? '무타공' : '타공', q.visitDate, q.visitTime, q.doneDate || '',
         q.calc?.discount || 0, q.calc?.vat || 0, q.total, (q.lines || []).map(l => `${l.name}${l.qty > 1 ? 'x' + l.qty : ''} ${l.amount}`).join(' / '),
-        q.conditions, q.memo, q.worker || '', (q.workStart || '').replace('T', ' '), (q.workEnd || '').replace('T', ' '), WorkLog.minutes(q) ?? '', q.subPay || '']);
+        q.conditions, q.memo, q.worker || '', (q.workStart || '').replace('T', ' '), (q.workEnd || '').replace('T', ' '), WorkLog.minutes(q) ?? '', q.subPay || '',
+        q.partnerName || '', q.refCode || '', q.partnerId ? num(q.refFee) : '', q.partnerId ? (q.refPaid ? '정산완료' + (q.refPaidDate ? ' ' + q.refPaidDate : '') : '미정산') : '']);
     } else if (kind === 'ledger') {
       head = ['날짜', '구분', '상태', '품목', '거래처', '수량', '단가', '금액', '메모'];
       rows = Store.list('ledger').sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(x => [
@@ -366,7 +374,7 @@ const SalesView = {
       head = ['날짜', '분류', '금액', '내용'];
       rows = Store.list('expenses').sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(x => [x.date, x.category, x.amount, x.memo]);
     } else {
-      head = ['월', '시공건수', '시공매출', '브라켓판매', '총매출', '평균시공금액', '부가세', '브라켓매입', ...EXPENSE_CATS, '예상수익'];
+      head = ['월', '시공건수', '시공매출', '브라켓판매', '총매출', '평균시공금액', '부가세', '브라켓매입', ...EXPENSE_CATS, '하청지급', '소개비', '예상수익'];
       const dates = [...Store.list('quotes').map(q => q.doneDate || q.date), ...Store.list('ledger').map(x => x.date), ...Store.list('expenses').map(x => x.date)].filter(Boolean).sort();
       rows = [];
       if (dates.length) {
@@ -374,7 +382,7 @@ const SalesView = {
         const end = parseYmd(dates[dates.length - 1]);
         while (a <= end) {
           const r = this.range('month', a), m = this.summary(r);
-          rows.push([`${a.getFullYear()}-${pad2(a.getMonth() + 1)}`, m.count, m.install, m.bracketSales, m.revenue, m.avg, m.vat, m.purchase, ...EXPENSE_CATS.map(c => m.byCat[c]), m.profit]);
+          rows.push([`${a.getFullYear()}-${pad2(a.getMonth() + 1)}`, m.count, m.install, m.bracketSales, m.revenue, m.avg, m.vat, m.purchase, ...EXPENSE_CATS.map(c => m.byCat[c]), m.subPay, m.refFee, m.profit]);
           a.setMonth(a.getMonth() + 1);
         }
       }

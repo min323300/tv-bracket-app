@@ -14,8 +14,18 @@
  *    → 텔레그램에 "연결 완료" 메시지가 오면 성공
  * 5) [배포] → [새 배포] → 유형: 웹 앱, 실행 계정: 나, 액세스 권한: 모든 사용자 → 배포
  * 6) 나온 웹 앱 URL(https://script.google.com/macros/s/.../exec)을 알려주면 문의 페이지에 연결해 드려요.
+ *
+ * [소개업체 링크 · 앱 자동 등록] (선택)
+ * 7) 아래 SHEET_ID 에 앱과 연결한 구글 시트("TV설치 관리")의 ID를 넣으면,
+ *    문의가 그 시트의 "문의접수" 탭에도 기록되고 앱에서 동기화할 때 고객 목록에 자동으로 들어갑니다.
+ *    시트 ID = 시트 주소 https://docs.google.com/spreadsheets/d/【이 부분】/edit
+ *    넣은 뒤 [연결하기]를 한 번 더 실행해 시트 권한을 허용하고,
+ *    [배포] → [배포 관리] → ✏️ → 버전: 새 버전 → [배포] 를 해야 반영됩니다. (URL은 그대로)
  */
 const BOT_TOKEN = '여기에_텔레그램_봇_토큰_붙여넣기';
+const SHEET_ID = ''; // 선택: 앱과 연결한 구글 시트 ID
+const INQUIRY_SHEET = '문의접수';
+const INQUIRY_HEAD = ['접수시각', '문의ID', '소개코드', '소개업체(고객 입력)', '이름', '연락처', '주소', '모델명', 'TV크기', '브라켓', '벽', '희망날짜', '희망시간', '요청사항', '사진'];
 
 const MAX_PHOTOS = 4;
 
@@ -26,7 +36,12 @@ function 연결하기() {
   if (!ups.length) throw new Error('봇에게 온 메시지가 없어요. 텔레그램에서 내 봇에게 "안녕"이라고 보낸 뒤 다시 실행해 주세요.');
   const chatId = String(ups[ups.length - 1].message.chat.id);
   PropertiesService.getScriptProperties().setProperty('CHAT_ID', chatId);
-  tg_('sendMessage', { chat_id: chatId, text: '✅ 연결 완료! 이제 블로그 문의가 여기로 옵니다.' });
+  let sheetMsg = '';
+  if (SHEET_ID.trim()) {
+    const ss = SpreadsheetApp.openById(SHEET_ID.trim()); // 시트 권한 확인
+    sheetMsg = '\n📊 시트 "' + ss.getName() + '"의 "' + INQUIRY_SHEET + '" 탭에도 기록됩니다.';
+  }
+  tg_('sendMessage', { chat_id: chatId, text: '✅ 연결 완료! 이제 블로그 문의가 여기로 옵니다.' + sheetMsg });
   Logger.log('연결 완료. 대화방 번호: ' + chatId);
 }
 
@@ -52,9 +67,13 @@ function doPost(e) {
     const chatId = chatId_();
     if (!chatId) return out_({ ok: false, error: 'not_connected' });
 
+    const ref = String(d.ref || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 20);
+    const refName = clean_(d.refName, 40);
+    const partner = ref ? partnerName_(ref) : '';
     const lines = [
-      '📺 새 설치 문의 (블로그)',
+      '📺 새 설치 문의 (' + (ref ? '소개업체 링크' : '블로그') + ')',
       '',
+      ref ? '🤝 소개: ' + (partner || '(앱에 없는 코드)') + ' (코드 ' + ref + ')' : (refName ? '🤝 소개 업체(고객 입력): ' + refName : null),
       '👤 이름: ' + (clean_(d.name, 30) || '-'),
       '📞 연락처: ' + phone,
       '📍 주소: ' + (clean_(d.address, 150) || '-'),
@@ -67,8 +86,18 @@ function doPost(e) {
       '📝 요청사항: ' + (clean_(d.memo, 500) || '-'),
       '',
       '사진 ' + ((d.photos || []).length) + '장 첨부'
-    ];
+    ].filter(l => l !== null);
     tg_('sendMessage', { chat_id: chatId, text: lines.join('\n') });
+
+    // 앱 시트에도 기록 (실패해도 텔레그램 알림은 이미 감)
+    if (SHEET_ID.trim()) {
+      try {
+        const sh = inquirySheet_();
+        sh.appendRow([new Date(), Utilities.getUuid().slice(0, 13), ref, refName, clean_(d.name, 30), "'" + phone,
+          clean_(d.address, 150), clean_(d.model, 60), clean_(d.size, 20), clean_(d.bracket, 20), clean_(d.wall, 20),
+          clean_(d.date, 40), clean_(d.time, 30), clean_(d.memo, 500), (d.photos || []).length]);
+      } catch (err) { console.error('시트 기록 실패', err); }
+    }
 
     (d.photos || []).slice(0, MAX_PHOTOS).forEach((p, i) => {
       const m = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(String(p.data || ''));
@@ -83,6 +112,30 @@ function doPost(e) {
     console.error(err);
     return out_({ ok: false, error: 'server' });
   }
+}
+
+function inquirySheet_() {
+  const ss = SpreadsheetApp.openById(SHEET_ID.trim());
+  let sh = ss.getSheetByName(INQUIRY_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(INQUIRY_SHEET);
+    sh.appendRow(INQUIRY_HEAD);
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, 1, INQUIRY_HEAD.length).setFontWeight('bold').setBackground('#fff4ec');
+  }
+  return sh;
+}
+
+/* 앱 설정(시트의 _앱설정 탭)에 등록된 소개업체 이름 찾기 – 텔레그램 알림에 업체명 표시용 */
+function partnerName_(code) {
+  if (!SHEET_ID.trim()) return '';
+  try {
+    const ms = SpreadsheetApp.openById(SHEET_ID.trim()).getSheetByName('_앱설정');
+    if (!ms || ms.getLastRow() < 1) return '';
+    const meta = JSON.parse(ms.getRange(1, 1, ms.getLastRow(), 1).getValues().map(r => r[0]).join(''));
+    const p = ((meta.settings || {}).partners || []).find(x => String(x.code).toUpperCase() === code);
+    return p ? p.name : '';
+  } catch (err) { return ''; }
 }
 
 function chatId_() {

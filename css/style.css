@@ -417,3 +417,7 @@ html, body { overflow-x: hidden; }
 .modal .sheet h2 small { font-size: 14px; font-weight: 600; margin-left: 4px; }
 .item-actions.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .item-actions.three .btn.sm { padding: 0 6px; }
+
+/* 소개업체 정산 */
+.ref-row { padding: 6px 12px 8px; gap: 8px; flex-wrap: wrap; min-height: 44px; }
+.ref-row .input.money { text-align: right; }

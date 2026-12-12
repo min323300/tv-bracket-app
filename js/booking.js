@@ -27,11 +27,22 @@ function sizeIdForInch(inch, sizes = Store.settings.sizes) {
 
 /* 문자 내용 → 예약 정보. 인식하지 못한 항목은 비워 둠 */
 function parseBookingText(text, base = new Date()) {
-  const out = { date: '', time: '', timeEnd: '', phone: '', inch: 0, sizeId: '', address: '', memo: '', name: '' };
+  const out = { date: '', time: '', timeEnd: '', phone: '', inch: 0, sizeId: '', address: '', memo: '', name: '', refCode: '', refName: '' };
   let t = String(text || '').replace(/\r/g, '');
   if (!t.trim()) return out;
   const cut = (m) => { t = t.replace(m, ' '); };
   const today = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+
+  // 소개업체 (문의 알림의 "🤝 소개: OO (코드 ABC12)" 줄) → 메모·주소로 들어가지 않게 먼저 뺌
+  const rc = t.match(/(?:소개\s*)?코드\s*[:：]?\s*([A-Za-z0-9_-]{2,20})/);
+  if (rc) out.refCode = rc[1].toUpperCase();
+  const rn = t.match(/^.*소개(?:\s*업체)?(?:\s*\(고객 입력\))?\s*[:：]\s*([^\n(]*).*$/m);
+  if (rn) { out.refName = rn[1].trim(); cut(rn[0]); } else if (rc) cut(rc[0]);
+  // 문의 알림 형식: 제목 줄은 버리고, "📍 주소: …"는 항목 이름을 떼고, 희망 시간대는 메모로
+  t = t.replace(/^.*새 설치 문의.*$/m, ' ').replace(/^\s*사진 \d+장 첨부\s*$/m, ' ').replace(/^[^\n가-힣A-Za-z0-9]*주소\s*[:：]\s*/m, '');
+  let hope = '';
+  const ht = t.match(/^.*희망 시간\s*[:：]\s*(.*)$/m);
+  if (ht) { hope = ht[1].trim() === '-' ? '' : ht[1].trim(); cut(ht[0]); }
 
   // 연락처
   const pm = t.match(/(?<!\d)(01[016789])[-.\s]?(\d{3,4})[-.\s]?(\d{4})(?!\d)/);
@@ -123,7 +134,7 @@ function parseBookingText(text, base = new Date()) {
     if (w) memo.push(w);
   });
   out.address = addr.join(' ').replace(/\s+([,)])/g, '$1').replace(/\(\s+/g, '(').trim();
-  out.memo = memo.join(' / ');
+  out.memo = [...memo, hope && `희망 ${hope}`].filter(Boolean).join(' / ');
   if (out.inch) out.sizeId = sizeIdForInch(out.inch);
   return out;
 }
@@ -137,8 +148,8 @@ const Booking = {
       date: old.visitDate || date || ymd(), time: old.visitTime || '', timeEnd: old.visitTimeEnd || '',
       name: old.customer.name || '', phone: old.customer.phone || '', address: old.customer.address || '',
       sizeId: old.calc?.sizeLabel && s.sizes.some(z => z.id === old.sizeId) ? old.sizeId : '',
-      amount: old.bookingAmount ?? (old.booking ? 0 : old.total), memo: old.memo || '', source: old.source || ''
-    } : { date: date || ymd(), time: '', timeEnd: '', name: '', phone: '', address: '', sizeId: '', amount: 0, memo: '', source: '' };
+      amount: old.bookingAmount ?? (old.booking ? 0 : old.total), memo: old.memo || '', source: old.source || '', partnerId: old.partnerId || ''
+    } : { date: date || ymd(), time: '', timeEnd: '', name: '', phone: '', address: '', sizeId: '', amount: 0, memo: '', source: '', partnerId: '' };
     const hours = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
     const hl = h => h < 12 ? `오전 ${h}` : h === 12 ? '낮 12' : `오후 ${h - 12}`;
 
@@ -153,6 +164,7 @@ const Booking = {
         <label class="field"><span>방문 날짜</span><input class="input" type="date" id="bkDate" value="${esc(st.date)}"></label>
         <label class="field"><span>문의 경로</span><select class="input" id="bkSource"><option value="">선택 안 함</option>${s.sources.map(x => `<option ${st.source === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
       </div>
+      ${Partners.list().length || st.partnerId ? `<label class="field"><span>🤝 소개업체</span>${Partners.selectHtml('bkPartner', st.partnerId)}</label>` : ''}
       <div class="field"><span class="lbl">방문 시간</span>
         <div class="bk-hours" id="bkHours">${hours.map(h => `<button type="button" class="chip sm" data-h="${h}">${hl(h)}시</button>`).join('')}</div>
         <div class="row mt"><input class="input" type="time" id="bkTime" value="${esc(st.time)}" aria-label="시작 시간"><span>~</span><input class="input" type="time" id="bkTimeEnd" value="${esc(st.timeEnd)}" aria-label="끝 시간 (선택)"></div>
@@ -203,6 +215,12 @@ const Booking = {
         if (p.address) { $('#bkAddr', sheet).value = p.address; got.push('주소'); }
         if (p.sizeId) { st.sizeId = p.sizeId; $$('[data-size]', sheet).forEach(b => b.classList.toggle('on', b.dataset.size === p.sizeId)); got.push(p.inch + '인치'); }
         if (p.memo) { $('#bkMemo', sheet).value = p.memo; }
+        const pt = Partners.byCode(p.refCode) || Partners.byName(p.refName);
+        if (pt && $('#bkPartner', sheet)) {
+          $('#bkPartner', sheet).value = pt.id; got.push('소개: ' + pt.name);
+          if (!$('#bkSource', sheet).value && pt.source) $('#bkSource', sheet).value = pt.source;
+        }
+        st.refCode = p.refCode;
         $('#bkParsed', sheet).textContent = got.length ? '✓ ' + got.join('·') + ' 입력됨' : '';
       };
       const txt = $('#bkText', sheet);
@@ -258,6 +276,8 @@ const Booking = {
     q.customer = { ...(q.customer || {}), name, phone: fmtPhone(phone), address };
     q.memo = v('#bkMemo');
     q.source = v('#bkSource');
+    if ($('#bkPartner', sheet)) Partners.assign(q, $('#bkPartner', sheet).value);
+    if (!q.partnerId && st.refCode) q.refCode = st.refCode;
     if (!q.no) q.no = Store.nextQuoteNo(q.date || ymd());
     if (!fullQuote) {
       const size = s.sizes.find(z => z.id === st.sizeId);
