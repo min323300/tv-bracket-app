@@ -421,3 +421,5 @@ html, body { overflow-x: hidden; }
 /* 소개업체 정산 */
 .ref-row { padding: 6px 12px 8px; gap: 8px; flex-wrap: wrap; min-height: 44px; }
 .ref-row .input.money { text-align: right; }
+.qr-box { text-align: center; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.qr-box img { width: 100%; max-width: 300px; display: block; margin: 0 auto; }

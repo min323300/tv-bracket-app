@@ -167,7 +167,7 @@ const PartnersView = {
             ${st.unpaid ? `<div class="small" style="color:var(--orange-dark,#ea580c);font-weight:700">미정산 ${won(st.unpaid)} (${st.unpaidCount}건)</div>` : ''}
             <div class="grid2 mt">
               <button class="btn sm" data-copy="${esc(p.id)}">🔗 링크 복사</button>
-              <a class="btn sm" href="#partner/${esc(p.id)}">📋 소개 내역·정산</a>
+              <a class="btn sm" href="#partner/${esc(p.id)}">📱 QR·링크·정산</a>
             </div>
           </div>`;
         }).join('') || '<div class="empty">아직 등록한 소개업체가 없습니다.<br>위의 [소개업체 추가]로 이삿짐센터·인테리어 업체 등을 등록하세요.</div>'}
@@ -283,8 +283,16 @@ const PartnersView = {
         ${p.account ? `<div class="row small mt" style="background:#f7f7f7;padding:8px 10px;border-radius:10px">
           <span style="flex:1">💳 ${esc([p.bank, p.account, p.holder && '(' + p.holder + ')'].filter(Boolean).join(' '))}</span>
           <button class="btn sm" id="pAcct">계좌 복사</button></div>` : '<div class="small muted mt">💳 계좌 미등록 · ✏️ 수정에서 입력</div>'}
-        <div class="small mt" style="word-break:break-all;background:var(--orange-soft,#fff3e8);padding:8px 10px;border-radius:10px">${esc(Partners.link(p))}</div>
-        <button class="btn block mt" id="pShare">🔗 전용 링크 복사 · 보내기</button>
+        <div class="qr-box mt">
+          <img id="pQr" alt="${esc(p.name)} 전용 예약 QR코드">
+          <p class="small muted">휴대폰 카메라로 찍으면 바로 문의 페이지가 열려요</p>
+          <div class="grid2"><button class="btn sm" id="pQrSave">⬇️ QR 저장</button><button class="btn sm" id="pQrShare">📤 QR 보내기</button></div>
+        </div>
+        <div class="row mt" style="background:var(--orange-soft,#fff3e8);padding:8px 10px;border-radius:10px;gap:8px">
+          <span class="small" style="flex:1;word-break:break-all" id="pLinkText">${esc(Partners.link(p))}</span>
+          <button class="btn sm primary" id="pCopyLink">링크 복사</button>
+        </div>
+        <button class="btn block mt" id="pShare">🔗 링크를 카톡·문자로 보내기</button>
         <div class="stats mt">
           <div class="stat"><small>소개 (취소 제외)</small><b>${st.count}건</b></div>
           <div class="stat"><small>시공 완료</small><b>${st.done}건</b></div>
@@ -310,6 +318,18 @@ const PartnersView = {
     bindMoneyInputs(el);
     $('#pEdit', el).onclick = () => this.edit(p.id, () => App.render());
     $('#pShare', el).onclick = () => this.share(p);
+    $('#pCopyLink', el).onclick = async () => { await copyText(Partners.link(p)); toast('링크를 복사했습니다'); };
+    const qrCv = this.qrCard(p);
+    if (qrCv) $('#pQr', el).src = qrCv.toDataURL('image/png');
+    else $('#pQr', el).closest('.qr-box').hidden = true;
+    const qrBlob = () => new Promise(r => qrCv.toBlob(r, 'image/jpeg', 0.95));
+    const qrName = `QR_${p.name.replace(/[\\/:*?"<>|\s]+/g, '_')}.jpg`;
+    $('#pQrSave', el).onclick = async () => { downloadBlob(await qrBlob(), qrName); toast('QR 이미지를 저장했습니다'); };
+    $('#pQrShare', el).onclick = async () => {
+      const file = new File([await qrBlob()], qrName, { type: 'image/jpeg' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch { /* 취소 */ } }
+      else { downloadBlob(file, qrName); toast('이 기기는 바로 보내기가 안 돼서 이미지로 저장했습니다'); }
+    };
     const ac = $('#pAcct', el);
     if (ac) ac.onclick = async () => { await copyText(`${p.bank || ''} ${p.account}`.trim()); toast('계좌번호를 복사했습니다. 은행 앱에 붙여넣으세요'); };
     const payAll = $('#pPayAll', el);
@@ -331,6 +351,33 @@ const PartnersView = {
       Store.upsert('quotes', q);
       this.renderDetail(el, id);
     });
+  },
+
+  /* 업체 매장에 붙이거나 보낼 QR 카드 이미지 (인터넷 없이 기기에서 바로 만듦) */
+  qrCard(p) {
+    if (typeof qrcode === 'undefined') return null;
+    const link = Partners.link(p);
+    const qr = qrcode(0, 'M'); qr.addData(link); qr.make();
+    const n = qr.getModuleCount(), W = 720, cell = Math.floor(480 / n), qs = cell * n, top = 140 + cell * 4; // 위아래 여백(4칸)이 있어야 잘 읽힘
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = top + qs + cell * 4 + 165;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, cv.height);
+    g.fillStyle = '#f97316'; g.fillRect(0, 0, W, 14);
+    g.textAlign = 'center'; g.fillStyle = '#222';
+    const font = (w, s) => `${w} ${s}px -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif`;
+    g.font = font(800, 40); g.fillText('벽걸이 TV 설치 간편 문의', W / 2, 78);
+    g.font = font(600, 26); g.fillStyle = '#ea580c'; g.fillText(`${p.name} 고객 전용`, W / 2, 122);
+    const x0 = (W - qs) / 2;
+    g.fillStyle = '#111';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) g.fillRect(x0 + c * cell, top + r * cell, cell, cell);
+    g.fillStyle = '#444'; g.font = font(600, 26);
+    g.fillText('📷 카메라로 찍으면 바로 문의할 수 있어요', W / 2, top + qs + cell * 4 + 30);
+    g.fillStyle = '#888'; g.font = font(400, 20);
+    g.fillText(link, W / 2, top + qs + cell * 4 + 70);
+    const co = Store.settings.company;
+    g.fillStyle = '#222'; g.font = font(700, 24);
+    g.fillText([co.name, co.phone].filter(Boolean).join(' · '), W / 2, top + qs + cell * 4 + 125);
+    return cv;
   },
 
   /* 업체에 보내는 정산 문구: 고객 연락처·상세 주소는 빼고 성만 표시 */

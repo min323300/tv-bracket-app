@@ -1,11 +1,11 @@
 /* 오프라인 지원: 앱 파일을 기기에 저장해 인터넷 없이도 견적 계산 가능
    앱을 수정해서 다시 올릴 때는 아래 버전 숫자를 올려 주세요. */
-const CACHE = 'tvb-v1.7.1';
+const CACHE = 'tvb-v1.7.2';
 const FILES = [
   './', './index.html', './manifest.json', './css/style.css',
   './js/utils.js', './js/store.js', './js/sync.js', './js/partners.js', './js/quote.js', './js/document.js',
   './js/booking.js', './js/customers.js', './js/sales.js', './js/settings.js', './js/alarm.js', './js/photos.js', './js/worklog.js', './js/reply.js', './js/app.js',
-  './vendor/html2canvas.min.js',
+  './vendor/html2canvas.min.js', './vendor/qrcode.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-192.png', './icons/maskable-512.png',
   './icons/apple-touch-icon.png', './icons/favicon.png'
 ];
