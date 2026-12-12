@@ -1,0 +1,319 @@
+/* 소개업체(제휴) 전용 예약 링크 · 소개비 정산
+   - 업체마다 고유 코드를 만들고 문의 페이지 링크(ask/?ref=코드)를 전달
+   - 그 링크로 들어온 문의는 시트 동기화 때 자동으로 고객 목록에 들어오고 소개업체가 붙음
+   - 소개비는 '시공완료'된 건에만 생기며, 정산 완료 여부를 건별로 체크 */
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 헷갈리는 0·O·1·I 제외
+
+function normName(s) { return String(s || '').replace(/[\s()㈜·.\-_]|주식회사|\(주\)/g, '').toLowerCase(); }
+
+const Partners = {
+  list() { return Store.settings.partners || []; },
+  get(id) { return id ? this.list().find(p => p.id === id) : null; },
+  byCode(code) {
+    const c = String(code || '').trim().toUpperCase();
+    return c ? this.list().find(p => String(p.code).toUpperCase() === c) : null;
+  },
+  /* 고객이 직접 적은 업체명으로 찾기 (띄어쓰기·괄호 무시, 한쪽이 다른 쪽을 포함하면 같은 업체) */
+  byName(name) {
+    const n = normName(name);
+    if (n.length < 2) return null;
+    return this.list().find(p => { const m = normName(p.name); return m && (m === n || (m.length >= 2 && (n.includes(m) || m.includes(n)))); }) || null;
+  },
+  newCode() {
+    let c;
+    do { c = Array.from({ length: 5 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join(''); }
+    while (this.byCode(c));
+    return c;
+  },
+  cleanCode(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 20); },
+  /* 문의 페이지 주소: 앱 주소 기준 ask/?ref=코드 */
+  link(p) {
+    const base = location.protocol === 'file:' ? 'https://min323300.github.io/tv-bracket-app/' : location.origin + location.pathname.replace(/[^/]*$/, '');
+    return base + 'ask/?ref=' + encodeURIComponent(p.code);
+  },
+
+  /* 견적/예약에 소개업체 붙이기 ('' 이면 떼기). 소개비는 붙이는 순간의 업체 소개비로 고정 */
+  assign(q, partnerId) {
+    const p = this.get(partnerId);
+    if (!p) { ['partnerId', 'partnerName', 'refFee', 'refPaid', 'refPaidDate'].forEach(k => delete q[k]); return; }
+    if (q.partnerId !== p.id) { q.refFee = num(p.fee); q.refPaid = false; delete q.refPaidDate; }
+    q.partnerId = p.id;
+    q.partnerName = p.name;
+    q.refCode = p.code;
+    if (!q.source && p.source) q.source = p.source;
+  },
+  fee(q) { return q.partnerId ? num(q.refFee) : 0; },
+  /* 소개비가 생긴 건 = 소개업체가 있고 시공완료 */
+  earned(q) { return !!q.partnerId && q.status === '시공완료'; },
+  quotesOf(id) {
+    return Store.list('quotes').filter(q => q.partnerId === id)
+      .sort((a, b) => (b.visitDate || b.date || '').localeCompare(a.visitDate || a.date || ''));
+  },
+  stats(id) {
+    const qs = this.quotesOf(id);
+    const done = qs.filter(q => this.earned(q));
+    const unpaid = done.filter(q => !q.refPaid);
+    return {
+      count: qs.filter(q => q.status !== '취소').length, done: done.length,
+      unpaidCount: unpaid.length, unpaid: unpaid.reduce((a, q) => a + this.fee(q), 0),
+      paid: done.filter(q => q.refPaid).reduce((a, q) => a + this.fee(q), 0)
+    };
+  },
+  unpaidTotal() {
+    const us = Store.list('quotes').filter(q => this.earned(q) && !q.refPaid);
+    return { count: us.length, amount: us.reduce((a, q) => a + this.fee(q), 0) };
+  },
+
+  /* 업체를 나중에 등록해도, 그 코드로 이미 들어온 문의에 자동으로 연결 */
+  relink(p) {
+    let n = 0;
+    Store.data.quotes.forEach(q => {
+      if (q.deleted || q.partnerId || !q.refCode || q.refCode.toUpperCase() !== p.code.toUpperCase()) return;
+      this.assign(q, p.id); q.updatedAt = new Date().toISOString(); n++;
+    });
+    return n;
+  },
+
+  selectHtml(id, cur) {
+    const ps = this.list();
+    const lost = cur && !this.get(cur);
+    return `<select class="input" id="${id}"><option value="">소개 없음</option>
+      ${ps.map(p => `<option value="${esc(p.id)}" ${p.id === cur ? 'selected' : ''}>${esc(p.name)} (${esc(p.code)})</option>`).join('')}
+      ${lost ? `<option value="${esc(cur)}" selected>(삭제된 업체)</option>` : ''}</select>`;
+  },
+
+  /* ----- 문의 페이지로 들어온 문의 → 고객 목록 (시트 동기화 때 호출) ----- */
+  importInquiries(list) {
+    if (!Array.isArray(list) || !list.length) return 0;
+    const d = Store.data, now = new Date().toISOString();
+    let n = 0;
+    list.forEach(inq => {
+      if (!inq || !inq.id) return;
+      const id = 'inq_' + String(inq.id).replace(/[^\w-]/g, '');
+      if (d.quotes.some(r => r.id === id)) return; // 이미 가져옴(삭제한 것 포함)
+      const p = this.byCode(inq.ref) || this.byName(inq.refName);
+      let at = inq.at ? new Date(inq.at) : new Date();
+      if (isNaN(at)) at = new Date();
+      const day = ymd(at);
+      const k = phoneKey(inq.phone);
+      // 텔레그램 알림을 보고 이미 직접 등록한 고객이면 새로 만들지 않고 소개업체만 붙임
+      const dup = k && d.quotes.find(q => !q.deleted && phoneKey(q.customer?.phone) === k && (q.createdAt || '') >= new Date(at.getTime() - 86400000).toISOString());
+      if (dup) {
+        if (!dup.partnerId && p) { this.assign(dup, p.id); dup.updatedAt = now; }
+        if (!dup.refCode && inq.ref) { dup.refCode = this.cleanCode(inq.ref); dup.updatedAt = now; }
+        // 다음 동기화 때 다시 보지 않도록 빈 표시만 남김
+        d.quotes.push({ id, deleted: true, createdAt: now, updatedAt: now });
+        return;
+      }
+      const inch = num((String(inq.size || '').match(/\d+/g) || []).pop());
+      const sizeId = inch ? sizeIdForInch(inch) : '';
+      const size = Store.settings.sizes.find(z => z.id === sizeId);
+      const memo = [
+        (inq.date || inq.time) && `희망: ${[inq.date, inq.time].filter(Boolean).join(' ')}`,
+        inq.bracket && `브라켓: ${inq.bracket}`, inq.wall && `벽: ${inq.wall}`,
+        inq.memo && `요청: ${inq.memo}`,
+        !p && inq.refName && `고객이 적은 소개 업체: ${inq.refName}`,
+        num(inq.photos) && `사진 ${num(inq.photos)}장(텔레그램)`
+      ].filter(Boolean).join(' / ');
+      const q = Object.assign(newQuote(), {
+        id, createdAt: now, updatedAt: now, date: day, status: '상담중', booking: true,
+        customer: { name: String(inq.name || ''), phone: fmtPhone(inq.phone), address: String(inq.address || '') },
+        tvModel: String(inq.model || ''), sizeId: size ? size.id : '', bookingAmount: 0, total: 0, lines: [],
+        calc: { subtotal: 0, discount: 0, net: 0, supply: 0, vat: 0, total: 0, vatMode: 'none', sizeLabel: size ? size.label : '크기 미정', wallName: '' },
+        memo, source: '', inquiry: true, conditions: ''
+      });
+      if (inq.ref) q.refCode = this.cleanCode(inq.ref);
+      if (p) this.assign(q, p.id);
+      if (!q.source) q.source = p ? '' : (Store.settings.sources.includes('네이버') ? '네이버' : '');
+      q.no = Store.nextQuoteNo(day);
+      d.quotes.push(q);
+      n++;
+    });
+    return n;
+  }
+};
+
+/* ----- 화면: 소개업체 목록 · 업체별 소개 내역/정산 ----- */
+const PartnersView = {
+  render(el) {
+    const s = Store.settings, ps = Partners.list(), tot = Partners.unpaidTotal();
+    const orphan = Store.list('quotes').filter(q => q.refCode && !q.partnerId);
+    el.innerHTML = `
+      <section class="card">
+        <h2>🤝 소개업체 전용 예약 링크</h2>
+        <p class="small muted">업체마다 전용 링크를 만들어 전달하세요. 고객이 그 링크로 문의하면 <b>자동으로 그 업체 소개 고객</b>으로 기록되고, 시공 완료되면 소개비가 쌓입니다. 일반 링크로 온 고객에게는 "어느 업체의 소개로 오셨나요?" 칸이 보입니다.</p>
+        <div class="stats mt">
+          <div class="stat"><small>등록 업체</small><b>${ps.length}곳</b></div>
+          <div class="stat"><small>미정산 소개비</small><b>${won(tot.amount)}</b><small>${tot.count}건</small></div>
+        </div>
+        <div class="money-row mt"><span>새 업체 기본 소개비<br><small class="muted">시공 완료 1건당</small></span><input class="input money" id="refFee" value="${moneyVal(s.refFee)}"></div>
+        <button class="btn primary block mt" id="addPartner">＋ 소개업체 추가</button>
+      </section>
+      <div class="list">
+        ${ps.map(p => {
+          const st = Partners.stats(p.id);
+          return `<div class="card partner">
+            <a class="row" href="#partner/${esc(p.id)}" style="text-decoration:none;color:inherit">
+              <b style="font-size:18px;flex:1">${esc(p.name)}</b><span class="badge src">코드 ${esc(p.code)}</span></a>
+            <div class="small muted">소개 ${st.count}건 · 시공완료 ${st.done}건 · 소개비 ${won(p.fee)}/건</div>
+            ${st.unpaid ? `<div class="small" style="color:var(--orange-dark,#ea580c);font-weight:700">미정산 ${won(st.unpaid)} (${st.unpaidCount}건)</div>` : ''}
+            <div class="grid2 mt">
+              <button class="btn sm" data-copy="${esc(p.id)}">🔗 링크 복사</button>
+              <a class="btn sm" href="#partner/${esc(p.id)}">📋 소개 내역·정산</a>
+            </div>
+          </div>`;
+        }).join('') || '<div class="empty">아직 등록한 소개업체가 없습니다.<br>위의 [소개업체 추가]로 이삿짐센터·인테리어 업체 등을 등록하세요.</div>'}
+      </div>
+      ${orphan.length ? `<section class="card"><h2>등록 안 된 코드로 들어온 문의</h2>
+        <p class="small muted">이 코드로 업체를 추가하면 자동으로 연결됩니다.</p>
+        <div class="list">${orphan.map(q => quoteItem(q)).join('')}</div></section>` : ''}`;
+    bindMoneyInputs(el);
+    $('#refFee', el).oninput = e => { s.refFee = num(e.target.value); this.touch(); };
+    $('#addPartner', el).onclick = () => this.edit(null, () => this.render(el));
+    el.addEventListener('click', e => {
+      const id = e.target.closest('[data-copy]')?.dataset.copy;
+      if (id) this.share(Partners.get(id));
+    });
+  },
+
+  touch() { Store.data.meta.settingsAt = new Date().toISOString(); Store.save(); },
+
+  async share(p) {
+    if (!p) return;
+    const link = Partners.link(p);
+    const text = `${p.name} 고객 전용 TV 설치 예약 링크입니다.\n이 링크로 문의하시면 ${p.name} 소개 고객으로 접수됩니다.\n${link}`;
+    await copyText(link);
+    if (navigator.share) { try { await navigator.share({ text }); return; } catch { /* 취소 */ } }
+    toast('링크를 복사했습니다. 업체에 카톡·문자로 보내 주세요');
+  },
+
+  edit(id, after) {
+    const s = Store.settings, old = Partners.get(id);
+    const p = old ? { ...old } : { id: '', name: '', code: Partners.newCode(), fee: num(s.refFee), phone: '', source: s.sources.includes('이삿짐센터') ? '이삿짐센터' : '', memo: '' };
+    openModal(`
+      <h2>${old ? '✏️ 소개업체 수정' : '🤝 소개업체 추가'}</h2>
+      <label class="field"><span>업체명</span><input class="input" id="pName" value="${esc(p.name)}" placeholder="예: 의정부 OO이삿짐센터"></label>
+      <div class="grid2">
+        <label class="field"><span>고유 코드 (링크에 들어감)</span><input class="input" id="pCode" value="${esc(p.code)}" autocapitalize="characters" autocomplete="off"></label>
+        <label class="field"><span>소개비 (시공 1건당)</span><input class="input money" id="pFee" value="${moneyVal(p.fee)}"></label>
+      </div>
+      <div class="grid2">
+        <label class="field"><span>문의 경로로 표시</span><select class="input" id="pSource"><option value="">선택 안 함</option>${s.sources.map(x => `<option ${p.source === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+        <label class="field"><span>업체 연락처 (선택)</span><input class="input" id="pPhone" type="tel" value="${esc(p.phone)}" placeholder="010-0000-0000"></label>
+      </div>
+      <label class="field"><span>메모 (정산 계좌 등)</span><input class="input" id="pMemo" value="${esc(p.memo)}"></label>
+      <p class="small muted" id="pLink"></p>
+      <div class="grid2 mt">
+        <button type="button" class="btn" data-a="close">닫기</button>
+        <button type="button" class="btn primary" data-a="save">✓ 저장</button>
+        ${old ? '<button type="button" class="btn danger" data-a="del" style="grid-column:1/-1">🗑️ 업체 삭제</button>' : ''}
+      </div>`, sheet => {
+      bindMoneyInputs(sheet);
+      const showLink = () => { $('#pLink', sheet).textContent = '링크: ' + Partners.link({ code: Partners.cleanCode($('#pCode', sheet).value) || 'CODE' }); };
+      showLink();
+      $('#pCode', sheet).oninput = showLink;
+      if (!old) setTimeout(() => $('#pName', sheet).focus(), 50);
+      sheet.onclick = async e => {
+        const a = e.target.closest('[data-a]')?.dataset.a;
+        if (a === 'close') closeModal();
+        if (a === 'del') {
+          const st = Partners.stats(old.id);
+          if (!(await confirmBox(`"${old.name}"을(를) 삭제할까요?\n이 업체 링크는 더 이상 업체로 연결되지 않습니다.${st.count ? `\n(이미 기록된 소개 ${st.count}건은 업체명 그대로 남습니다)` : ''}`))) return;
+          s.partners = s.partners.filter(x => x.id !== old.id);
+          this.touch(); toast('삭제했습니다');
+          location.hash = '#partners'; after && after();
+        }
+        if (a !== 'save') return;
+        const name = $('#pName', sheet).value.trim();
+        const code = Partners.cleanCode($('#pCode', sheet).value);
+        if (!name) { toast('업체명을 입력하세요'); $('#pName', sheet).focus(); return; }
+        if (code.length < 2) { toast('코드는 영문·숫자 2자 이상으로 입력하세요'); $('#pCode', sheet).focus(); return; }
+        const same = Partners.byCode(code);
+        if (same && same.id !== p.id) { toast(`"${same.name}"이(가) 이미 쓰는 코드입니다`); return; }
+        if (old && old.code !== code && Partners.stats(old.id).count &&
+          !(await confirmBox(`코드를 바꾸면 이미 업체에 보낸 예전 링크(${old.code})는 이 업체로 연결되지 않습니다. 바꿀까요?`))) return;
+        Object.assign(p, { name, code, fee: num($('#pFee', sheet).value), phone: fmtPhone($('#pPhone', sheet).value.trim()), source: $('#pSource', sheet).value, memo: $('#pMemo', sheet).value.trim() });
+        if (old) Object.assign(old, p);
+        else { p.id = 'p' + uid(); p.createdAt = new Date().toISOString(); s.partners.push(p); }
+        // 업체명이 바뀌면 기존 기록의 표시 이름도 맞춤
+        Store.data.quotes.forEach(q => { if (!q.deleted && q.partnerId === p.id && q.partnerName !== p.name) { q.partnerName = p.name; q.updatedAt = new Date().toISOString(); } });
+        const linked = Partners.relink(old || p);
+        this.touch();
+        closeModal();
+        toast(old ? '저장했습니다' : `추가했습니다${linked ? ` · 기존 문의 ${linked}건 연결` : ''}. [링크 복사]로 업체에 보내세요`);
+        after && after();
+      };
+    });
+  },
+
+  renderDetail(el, id) {
+    const p = Partners.get(id);
+    if (!p) { el.innerHTML = '<div class="empty">업체를 찾을 수 없습니다. <a href="#partners">목록으로</a></div>'; return; }
+    const qs = Partners.quotesOf(p.id), st = Partners.stats(p.id);
+    const unpaid = qs.filter(q => Partners.earned(q) && !q.refPaid);
+    $('#pageTitle').textContent = p.name;
+    el.innerHTML = `
+      <a class="btn sm" href="#partners" style="margin-bottom:10px">◀ 소개업체 목록</a>
+      <section class="card">
+        <div class="row"><h2 style="flex:1;margin:0">${esc(p.name)}</h2><button class="btn sm" id="pEdit">✏️ 수정</button></div>
+        <div class="small muted mt">코드 <b>${esc(p.code)}</b> · 소개비 ${won(p.fee)}/건${p.phone ? ` · <a href="tel:${phoneKey(p.phone)}">${esc(p.phone)}</a>` : ''}${p.memo ? `<br>${esc(p.memo)}` : ''}</div>
+        <div class="small mt" style="word-break:break-all;background:var(--orange-soft,#fff3e8);padding:8px 10px;border-radius:10px">${esc(Partners.link(p))}</div>
+        <button class="btn block mt" id="pShare">🔗 전용 링크 복사 · 보내기</button>
+        <div class="stats mt">
+          <div class="stat"><small>소개 (취소 제외)</small><b>${st.count}건</b></div>
+          <div class="stat"><small>시공 완료</small><b>${st.done}건</b></div>
+          <div class="stat"><small>미정산</small><b>${won(st.unpaid)}</b></div>
+          <div class="stat"><small>정산 완료</small><b>${won(st.paid)}</b></div>
+        </div>
+        ${unpaid.length ? `<div class="grid2 mt">
+          <button class="btn" id="pCopy">📋 정산 문구</button>
+          <button class="btn primary" id="pPayAll">✓ ${unpaid.length}건 정산 완료</button></div>` : ''}
+      </section>
+      <section class="card">
+        <h2>소개 고객 (${qs.length}건)</h2>
+        <div class="list">${qs.map(q => `
+          <div class="item-wrap">${quoteItem(q)}
+            <div class="row small ref-row">
+              ${Partners.earned(q)
+                ? `<span>소개비 <input class="input money" data-fee="${esc(q.id)}" value="${moneyVal(q.refFee)}" style="width:96px;min-height:36px;display:inline-block"></span>
+                   <span class="spacer"></span>
+                   <label class="check" style="margin:0"><input type="checkbox" data-paid="${esc(q.id)}" ${q.refPaid ? 'checked' : ''}> 정산 완료${q.refPaidDate ? ` <small class="muted">${esc(q.refPaidDate.slice(5).replace('-', '/'))}</small>` : ''}</label>`
+                : `<span class="muted">${q.status === '취소' ? '취소된 건 · 소개비 없음' : `시공 완료되면 소개비 ${won(q.refFee)}`}</span>`}
+            </div></div>`).join('') || '<div class="empty">아직 이 링크로 들어온 고객이 없습니다.</div>'}</div>
+      </section>`;
+    bindMoneyInputs(el);
+    $('#pEdit', el).onclick = () => this.edit(p.id, () => App.render());
+    $('#pShare', el).onclick = () => this.share(p);
+    const payAll = $('#pPayAll', el);
+    if (payAll) payAll.onclick = async () => {
+      const sum = unpaid.reduce((a, q) => a + Partners.fee(q), 0);
+      if (!(await confirmBox(`${p.name} 미정산 ${unpaid.length}건, ${won(sum)}을 정산 완료로 표시할까요?`))) return;
+      const today = ymd(), now = new Date().toISOString();
+      unpaid.forEach(q => { q.refPaid = true; q.refPaidDate = today; q.updatedAt = now; });
+      Store.save(); toast('정산 완료로 표시했습니다'); this.renderDetail(el, id);
+    };
+    const cp = $('#pCopy', el);
+    if (cp) cp.onclick = async () => { await copyText(this.settleText(p, unpaid)); toast('정산 내역을 복사했습니다'); };
+    el.addEventListener('change', e => {
+      const t = e.target;
+      const q = Store.get('quotes', t.dataset.paid || t.dataset.fee || '');
+      if (!q) return;
+      if (t.dataset.paid) { q.refPaid = t.checked; if (t.checked) q.refPaidDate = ymd(); else delete q.refPaidDate; }
+      else q.refFee = num(t.value);
+      Store.upsert('quotes', q);
+      this.renderDetail(el, id);
+    });
+  },
+
+  /* 업체에 보내는 정산 문구: 고객 연락처·상세 주소는 빼고 성만 표시 */
+  settleText(p, qs) {
+    const co = Store.settings.company.name;
+    const lines = qs.map(q => {
+      const nm = q.customer.name ? q.customer.name[0] + '*'.repeat(Math.max(1, q.customer.name.length - 1)) : '고객';
+      const d = q.doneDate || q.visitDate || q.date;
+      return `· ${d ? d.slice(5).replace('-', '/') : ''} ${nm} 님 ${q.calc?.sizeLabel && q.calc.sizeLabel !== '크기 미정' ? q.calc.sizeLabel + ' ' : ''}설치 완료 — ${won(Partners.fee(q))}`;
+    });
+    const sum = qs.reduce((a, q) => a + Partners.fee(q), 0);
+    return `[${co}] ${p.name} 소개비 정산 내역\n${lines.join('\n')}\n합계 ${qs.length}건 ${won(sum)}\n소개해 주셔서 감사합니다 🙏`;
+  }
+};

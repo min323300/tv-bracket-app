@@ -65,6 +65,9 @@ const Sync = {
         d.settings = Object.assign(defaultSettings(), remote.settings, { sheet: keepSheet });
         d.meta.settingsAt = remote.settingsAt;
       }
+      // 문의 페이지(소개업체 링크 포함)로 들어온 문의를 고객 목록으로 가져오기
+      const newInq = Partners.importInquiries(remote.inquiries);
+      if (newInq) toast(`새 문의 ${newInq}건을 고객 목록에 추가했습니다`);
       // 견적번호 순번도 합쳐서 기기 간 번호 중복 방지
       d.meta.seq = Object.assign({}, remote.seq || {}, d.meta.seq);
       Object.keys(remote.seq || {}).forEach(k => { d.meta.seq[k] = Math.max(d.meta.seq[k] || 0, remote.seq[k]); });

@@ -14,6 +14,7 @@
 <link rel="icon" href="img/logo.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
 body{font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:#222;background:#fff;line-height:1.5;padding-bottom:84px;word-break:keep-all}
 .wrap{max-width:560px;margin:0 auto;padding:0 18px}
 a{color:inherit}
@@ -84,6 +85,7 @@ footer{text-align:center;color:#999;font-size:13px;padding:10px 0 20px}
 .done a{color:#ea580c;font-weight:700}
 html{scroll-behavior:smooth}
 #form{scroll-margin-top:12px}
+.refnote{background:#fff3e8;color:#ea580c;font-weight:700;font-size:14px;padding:8px 12px;border-radius:10px;margin-bottom:16px}
 </style>
 </head>
 <body>
@@ -128,6 +130,7 @@ html{scroll-behavior:smooth}
 
   <h2 id="form">간편 문의 <small>1분이면 끝나요</small></h2>
   <form id="ask" class="card form" novalidate>
+    <p class="refnote" id="refNote" hidden>🤝 제휴 업체 소개 고객으로 접수됩니다</p>
     <label class="f">연락처 <i>*</i>
       <input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" required></label>
     <label class="f">성함 <span>(선택)</span>
@@ -143,8 +146,8 @@ html{scroll-behavior:smooth}
 
     <div class="f">TV 크기
       <div class="chips" data-name="size">
-        <button type="button">43인치 이하</button><button type="button">44~55</button><button type="button">56~65</button>
-        <button type="button">66~75</button><button type="button">76~85</button><button type="button">86 이상</button><button type="button">모름</button>
+        <button type="button">43인치 이하</button><button type="button">44~55인치</button><button type="button">56~65인치</button>
+        <button type="button">66~75인치</button><button type="button">76~85인치</button><button type="button">86인치 이상</button><button type="button">모름</button>
       </div></div>
 
     <div class="f">브라켓(벽걸이 거치대) <i>*</i>
@@ -173,6 +176,9 @@ html{scroll-behavior:smooth}
 
     <label class="f">요청사항 <span>(선택)</span>
       <textarea name="memo" rows="2" placeholder="예: 셋톱박스 숨김 원해요, 기존 TV 철거 필요"></textarea></label>
+
+    <label class="f" id="refAsk">어느 업체의 소개로 방문하셨나요? <span>(선택)</span>
+      <input name="refName" placeholder="예: OO이삿짐센터 · 없으면 비워 두세요" autocomplete="off"></label>
 
     <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
 

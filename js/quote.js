@@ -110,6 +110,7 @@ const QuoteView = {
         <div class="chips" id="srcChips" style="margin-bottom:12px">
           ${s.sources.map(x => `<button type="button" class="chip ${q.source === x ? 'on' : ''}" data-src="${esc(x)}" style="min-height:46px"><b>${esc(x)}</b></button>`).join('')}
         </div>
+        ${Partners.list().length || q.partnerId ? `<label class="field"><span>🤝 소개업체 (소개비 정산용)</span>${Partners.selectHtml('qPartner', q.partnerId)}</label>` : ''}
         <label class="field"><span>고객명</span><input class="input" data-c="name" value="${esc(q.customer.name)}" placeholder="홍길동"></label>
         <label class="field"><span>연락처</span><input class="input" data-c="phone" type="tel" inputmode="tel" value="${esc(q.customer.phone)}" placeholder="010-1234-5678"></label>
         <label class="field"><span>설치 주소</span><input class="input" data-c="address" value="${esc(q.customer.address)}" placeholder="시/구/동, 아파트 동·호수"></label>
@@ -222,12 +223,16 @@ const QuoteView = {
       } else if (t.id === 'customBase') q.customBase = num(t.value);
       else if (t.id === 'reinforceAmount') q.reinforceAmount = num(t.value);
       else if (t.id === 'noDrillAmount') q.noDrillAmount = num(t.value);
+      else if (t.id === 'qPartner') {
+        Partners.assign(q, t.value);
+        $$('[data-src]', el).forEach(b => b.classList.toggle('on', b.dataset.src === q.source));
+      }
       else if (t.id === 'reinforce') { q.reinforce = t.checked; $('#reinforceWrap').classList.toggle('hidden', !t.checked); }
       else if (['tvModel', 'visitDate', 'visitTime', 'status', 'conditions', 'memo', 'bracketSource'].includes(t.id)) q[t.id] = t.value;
       else return;
       this.update();
     });
-    el.addEventListener('change', e => { if (e.target.id === 'reinforce' || e.target.id === 'status' || e.target.id === 'bracketSource') e.target.dispatchEvent(new Event('input', { bubbles: true })); });
+    el.addEventListener('change', e => { if (['reinforce', 'status', 'bracketSource', 'qPartner'].includes(e.target.id)) e.target.dispatchEvent(new Event('input', { bubbles: true })); });
   },
 
   update() {
@@ -279,7 +284,7 @@ const QuoteView = {
     const src = Store.get('quotes', id);
     if (!src) return;
     const c = JSON.parse(JSON.stringify(src));
-    ['id', 'no', 'createdAt', 'updatedAt', 'lines', 'calc', 'total', 'doneDate'].forEach(k => delete c[k]);
+    ['id', 'no', 'createdAt', 'updatedAt', 'lines', 'calc', 'total', 'doneDate', 'refPaid', 'refPaidDate', 'inquiry'].forEach(k => delete c[k]);
     c.date = ymd();
     c.status = '상담중';
     c.visitDate = ''; c.visitTime = '';

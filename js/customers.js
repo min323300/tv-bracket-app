@@ -9,6 +9,7 @@ function quoteItem(q, opts = {}) {
     <div class="top"><span class="badge s-${q.status}">${q.status}</span>
       ${lb ? `<span class="badge ub-${lv}">${lb}</span>` : ''}
       ${q.source ? `<span class="badge src">${esc(q.source)}</span>` : ''}
+      ${q.partnerId ? `<span class="badge src">🤝 ${esc(q.partnerName || '소개')}</span>` : q.refCode ? `<span class="badge src">🤝 코드 ${esc(q.refCode)}</span>` : ''}
       ${q.workStart && !q.workEnd ? '<span class="badge ub-red">시공 중</span>' : ''}
       <b>${esc(q.customer.name || '이름 없음')}</b>
       <span class="amt">${q.booking && !num(q.total) ? '<span class="muted small">금액 미정</span>' : won(q.total)}</span></div>

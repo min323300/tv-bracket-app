@@ -39,6 +39,12 @@ const SettingsView = {
       </section>
 
       <section class="card">
+        <h2>🤝 소개업체 전용 예약 링크</h2>
+        <p class="small muted">이삿짐센터 등 소개업체마다 전용 링크를 만들어 주면, 그 링크로 문의한 고객이 자동으로 업체 소개 고객으로 기록되고 소개비 정산까지 관리됩니다.</p>
+        <a class="btn block" href="#partners">소개업체 관리 (${Partners.list().length}곳)</a>
+      </section>
+
+      <section class="card">
         <h2>문의 경로</h2>
         <div id="srcList"></div>
         <button class="btn sm" id="addSrc">+ 경로 추가</button>
