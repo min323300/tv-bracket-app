@@ -13,7 +13,7 @@ function quoteItem(q, opts = {}) {
       ${q.workStart && !q.workEnd ? '<span class="badge ub-red">시공 중</span>' : ''}
       <b>${esc(q.customer.name || '이름 없음')}</b>
       <span class="amt">${q.booking && !num(q.total) ? '<span class="muted small">금액 미정</span>' : won(q.total)}</span></div>
-    <div class="meta">${q.booking ? '📞 전화 예약' : esc(q.no)} · ${esc(q.calc?.sizeLabel || '')}${q.method === 'nodrill' ? ' · 무타공' : ''}
+    <div class="meta">${q.fromSheet ? '📋 시트 기록' : q.booking ? '📞 전화 예약' : esc(q.no)} · ${esc(q.calc?.sizeLabel || '')}${q.method === 'nodrill' ? ' · 무타공' : ''}
       ${q.visitDate ? ` · 📅 ${fmtDate(q.visitDate)} ${esc(visitLabel(q))}` : ''}
       ${q.worker || WorkLog.minutes(q) != null ? `<br>👷 ${esc(q.worker || '시공자 미입력')}${WorkLog.minutes(q) != null ? ' · ⏱ ' + WorkLog.fmt(WorkLog.minutes(q)) : ''}` : ''}
       ${opts.showAddr && q.customer.address ? `<br>📍 ${esc(q.customer.address)}` : ''}
