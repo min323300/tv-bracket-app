@@ -40,6 +40,9 @@ const SHEETS = {
 };
 const META_SHEET = '_앱설정';
 const INQUIRY_SHEET = '문의접수'; // 문의 페이지(소개업체 링크 포함)로 들어온 문의 – inquiry-telegram.gs 가 기록
+const INBOX_SHEET = '앱으로가져오기'; // 여기에 적은 줄은 앱을 열 때 앱 안으로 들어감 (매출·경비·매입·판매)
+const INBOX_HEAD = ['종류', '날짜', '금액', '내용', '분류', '신품/중고', '수량', '고객·거래처', '연락처', '주소', '메모', '처리', 'ID'];
+const INBOX_KINDS = ['매출', '경비', '매입', '판매'];
 const CHUNK = 40000; // 셀 하나에 5만 자까지만 들어가므로 나눠서 저장
 
 function doGet() {
@@ -56,7 +59,7 @@ function doPost(e) {
     lock.waitLock(20000);
     try {
       if (req.action === 'pull') return json({ ok: true, data: pull(ss) });
-      if (req.action === 'push') { push(ss, req.data || {}); return json({ ok: true }); }
+      if (req.action === 'push') { push(ss, req.data || {}); markInbox(ss, (req.data || {}).inboxDone); return json({ ok: true }); }
     } finally { lock.releaseLock(); }
     return json({ ok: false, error: '알 수 없는 요청' });
   } catch (err) {
@@ -107,6 +110,7 @@ function pull(ss) {
     });
   });
   out.inquiries = readInquiries(ss);
+  out.inbox = readInbox(ss);
   const ms = ss.getSheetByName(META_SHEET);
   if (ms && ms.getLastRow() > 0) {
     try {
@@ -134,4 +138,59 @@ function readInquiries(ss) {
     o.phone = String(o.phone || '').replace(/^'/, '');
     return o;
   }).filter(o => o.id && (!o.at || new Date(o.at).getTime() >= since || isNaN(new Date(o.at).getTime())));
+}
+
+/* ----- 앱으로가져오기 탭 -----
+   시트(또는 Claude)가 이 탭에 한 줄을 적어 두면, 앱이 동기화할 때 그 줄을 매출·경비·브라켓 매입/판매로 가져갑니다.
+   가져간 줄은 '처리' 칸에 ✓ 표시가 붙고 다시 가져가지 않습니다. */
+function inboxSheet(ss) {
+  let sh = ss.getSheetByName(INBOX_SHEET);
+  if (sh) return sh;
+  sh = ss.insertSheet(INBOX_SHEET);
+  sh.getRange(1, 1, 1, INBOX_HEAD.length).setValues([INBOX_HEAD]).setFontWeight('bold').setBackground('#fff4ec');
+  sh.setFrozenRows(1);
+  sh.getRange('A2:A1000').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(INBOX_KINDS, true).build());
+  sh.getRange('F2:F1000').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['신품', '중고'], true).setAllowInvalid(true).build());
+  sh.getRange('B2:B1000').setNumberFormat('yyyy-mm-dd');
+  sh.getRange('I2:I1000').setNumberFormat('@'); // 전화번호 앞자리 0 유지
+  sh.getRange('N1').setValue('← 종류·날짜·금액만 적어도 됩니다. 처리·ID 칸은 비워 두세요(자동).').setFontColor('#999999');
+  return sh;
+}
+
+function readInbox(ss) {
+  const sh = inboxSheet(ss);
+  const last = sh.getLastRow();
+  if (last < 2) return [];
+  const tz = ss.getSpreadsheetTimeZone();
+  const n = INBOX_HEAD.length;
+  const vals = sh.getRange(2, 1, last - 1, n).getValues();
+  const iDone = INBOX_HEAD.indexOf('처리'), iId = INBOX_HEAD.indexOf('ID');
+  const out = [];
+  vals.forEach((r, k) => {
+    const kind = String(r[0] || '').trim();
+    if (!kind && !r[1] && !r[2] && !r[3]) return; // 빈 줄
+    if (String(r[iDone] || '').indexOf('✓') === 0) return; // 이미 가져감
+    const rowNo = k + 2;
+    let err = '';
+    if (INBOX_KINDS.indexOf(kind) < 0) err = '⚠ 종류는 매출·경비·매입·판매 중 하나';
+    else if (!(Number(String(r[2]).replace(/[^\d.-]/g, '')) > 0)) err = '⚠ 금액을 숫자로 적어 주세요';
+    if (err) { sh.getRange(rowNo, iDone + 1).setValue(err); return; }
+    let id = String(r[iId] || '').trim();
+    if (!id) { id = Utilities.getUuid().replace(/-/g, '').slice(0, 10); sh.getRange(rowNo, iId + 1).setValue(id); }
+    if (String(r[iDone] || '').indexOf('⚠') === 0) sh.getRange(rowNo, iDone + 1).setValue('');
+    const d = r[1] instanceof Date ? Utilities.formatDate(r[1], tz, 'yyyy-MM-dd') : String(r[1] || '').trim();
+    out.push({ id: id, kind: kind, date: d, amount: r[2], text: String(r[3] || ''), cat: String(r[4] || ''), grade: String(r[5] || ''),
+      qty: r[6], party: String(r[7] || ''), phone: String(r[8] || '').replace(/^'/, ''), address: String(r[9] || ''), memo: String(r[10] || '') });
+  });
+  return out;
+}
+
+function markInbox(ss, ids) {
+  if (!ids || !ids.length) return;
+  const sh = ss.getSheetByName(INBOX_SHEET);
+  if (!sh || sh.getLastRow() < 2) return;
+  const iDone = INBOX_HEAD.indexOf('처리'), iId = INBOX_HEAD.indexOf('ID');
+  const got = sh.getRange(2, iId + 1, sh.getLastRow() - 1, 1).getValues();
+  const stamp = '✓ 앱에 들어감 ' + Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'MM-dd HH:mm');
+  got.forEach((r, k) => { if (ids.indexOf(String(r[0])) >= 0) sh.getRange(k + 2, iDone + 1).setValue(stamp); });
 }

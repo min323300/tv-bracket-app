@@ -68,13 +68,16 @@ const Sync = {
       // 문의 페이지(소개업체 링크 포함)로 들어온 문의를 고객 목록으로 가져오기
       const newInq = Partners.importInquiries(remote.inquiries);
       if (newInq) toast(`새 문의 ${newInq}건을 고객 목록에 추가했습니다`);
+      // 시트 '앱으로가져오기' 탭에 적힌 매출·경비·매입·판매 가져오기
+      const inbox = Inbox.import(remote.inbox);
+      if (inbox.added) setTimeout(() => toast(`구글 시트에서 ${inbox.added}건을 가져왔습니다`), newInq ? 2500 : 0);
       // 견적번호 순번도 합쳐서 기기 간 번호 중복 방지
       d.meta.seq = Object.assign({}, remote.seq || {}, d.meta.seq);
       Object.keys(remote.seq || {}).forEach(k => { d.meta.seq[k] = Math.max(d.meta.seq[k] || 0, remote.seq[k]); });
 
       const settings = JSON.parse(JSON.stringify(d.settings));
       delete settings.sheet; // 연결 정보는 시트에 올리지 않음
-      await this.call('push', { data: { quotes: d.quotes, ledger: d.ledger, expenses: d.expenses, settings, settingsAt: d.meta.settingsAt || '', seq: d.meta.seq } });
+      await this.call('push', { data: { quotes: d.quotes, ledger: d.ledger, expenses: d.expenses, settings, settingsAt: d.meta.settingsAt || '', seq: d.meta.seq, inboxDone: inbox.ids } });
       d.meta.dirty = false;
       d.meta.lastSync = new Date().toISOString();
       Store.save(false);
