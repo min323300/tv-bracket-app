@@ -176,7 +176,8 @@ function readInbox(ss) {
     else if (!(Number(String(r[2]).replace(/[^\d.-]/g, '')) > 0)) err = '⚠ 금액을 숫자로 적어 주세요';
     if (err) { sh.getRange(rowNo, iDone + 1).setValue(err); return; }
     let id = String(r[iId] || '').trim();
-    if (!id) { id = 'r' + Utilities.getUuid().replace(/-/g, '').slice(0, 10); // 글자로 시작해야 시트가 숫자로 바꾸지 않음 sh.getRange(rowNo, iId + 1).setValue(id); }
+    // ID는 글자로 시작해야 시트가 숫자로 바꾸지 않음 (앞자리 0이 사라져 중복되는 문제 방지)
+    if (!id) { id = 'r' + Utilities.getUuid().replace(/-/g, '').slice(0, 10); sh.getRange(rowNo, iId + 1).setValue(id); }
     if (String(r[iDone] || '').indexOf('⚠') === 0) sh.getRange(rowNo, iDone + 1).setValue('');
     const d = r[1] instanceof Date ? Utilities.formatDate(r[1], tz, 'yyyy-MM-dd') : String(r[1] || '').trim();
     out.push({ id: id, kind: kind, date: d, amount: r[2], text: String(r[3] || ''), cat: String(r[4] || ''), grade: String(r[5] || ''),
