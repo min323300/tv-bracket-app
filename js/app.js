@@ -1,5 +1,5 @@
 /* 앱 시작 · 화면 이동 · 홈 화면 */
-const APP_VERSION = '1.9.2';
+const APP_VERSION = '1.9.3';
 
 const App = {
   installEvt: null,
@@ -18,7 +18,9 @@ const App = {
     settings: { title: '설정', tab: 'settings', render: el => SettingsView.render(el) }
   },
 
-  render() {
+  /* keepScroll: 같은 화면을 새 데이터로 다시 그릴 때(동기화 등) 보던 위치 유지 */
+  render(keepScroll = false) {
+    const y = window.scrollY;
     if (location.hash.startsWith('#connect/')) return this.connect(location.hash.slice(9));
     const [name, ...rest] = (location.hash.slice(1) || 'home').split('/');
     const arg = rest.length ? decodeURIComponent(rest.join('/')) : '';
@@ -30,7 +32,7 @@ const App = {
     const fresh = el.cloneNode(false); // 이전 화면의 이벤트 정리
     el.replaceWith(fresh);
     r.render(fresh, arg);
-    window.scrollTo(0, 0);
+    window.scrollTo(0, keepScroll ? y : 0);
     Sync.updatePill();
   },
 

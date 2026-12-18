@@ -508,7 +508,7 @@ const PartnersView = {
             </div></div>`).join('') || '<div class="empty">아직 이 링크로 들어온 고객이 없습니다.</div>'}</div>
       </section>`;
     bindMoneyInputs(el);
-    $('#pEdit', el).onclick = () => this.edit(p.id, () => App.render());
+    $('#pEdit', el).onclick = () => this.edit(p.id, () => App.render(true));
     $('#pDel', el).onclick = () => this.drop(p);
     $('#pShare', el).onclick = () => this.share(p);
     $('#pReport', el).onclick = () => this.showReportCard(p);
