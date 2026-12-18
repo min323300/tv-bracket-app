@@ -50,6 +50,9 @@ function doGet(e) {
   const k = String((e && e.parameter && e.parameter.k) || '').replace(/[^A-Za-z0-9]/g, '');
   if (!k) return json({ ok: true, msg: 'TV 브라켓 앱 연결용 스크립트입니다.' });
   try {
+    // 앱이 동기화할 때 미리 만들어 둔 결과를 먼저 사용 (시트를 읽지 않아 빠름)
+    const saved = k.length >= 12 ? PropertiesService.getScriptProperties().getProperty('pr_' + k) : null;
+    if (saved) return ContentService.createTextOutput(saved).setMimeType(ContentService.MimeType.JSON);
     return json(partnerReport(SpreadsheetApp.getActiveSpreadsheet(), k));
   } catch (err) {
     return json({ ok: false, error: String(err && err.message || err) });
@@ -65,22 +68,41 @@ function readMeta(ss) {
 /* 업체에게 보여 줄 내용만 골라서 보냄: 고객 연락처·주소는 빼고 이름은 성만 */
 function partnerReport(ss, key) {
   if (key.length < 12) return { ok: false, error: 'not_found' };
-  const settings = readMeta(ss).settings || {};
+  const meta = readMeta(ss), settings = meta.settings || {};
   const p = (settings.partners || []).filter(x => x.viewKey === key)[0];
   if (!p) return { ok: false, error: 'not_found' };
   const sh = ss.getSheetByName(SHEETS.quotes.name);
-  const qs = [];
+  const all = [];
   if (sh && sh.getLastRow() > 1) {
     const col = SHEETS.quotes.head.length + 1;
     sh.getRange(2, col, sh.getLastRow() - 1, 1).getValues().forEach(r => {
       if (!r[0]) return;
-      try { const q = JSON.parse(r[0]); if (!q.deleted && q.partnerId === p.id) qs.push(q); } catch (e) { /* 건너뜀 */ }
+      try { all.push(JSON.parse(r[0])); } catch (e) { /* 건너뜀 */ }
     });
   }
+  return buildReport(settings, p, all, meta.pushedAt || '');
+}
+
+/* 앱이 동기화(push)할 때 업체별 실적을 미리 만들어 저장 → 업체 페이지가 빨리 열림 */
+function savePartnerReports(data, pushedAt) {
+  const settings = data.settings || {};
+  const props = PropertiesService.getScriptProperties();
+  const keep = {};
+  (settings.partners || []).forEach(p => {
+    if (!p.viewKey || p.viewKey.length < 12) return;
+    const txt = JSON.stringify(buildReport(settings, p, data.quotes || [], pushedAt));
+    if (txt.length < 8500) keep['pr_' + p.viewKey] = txt; // 저장 칸 한도(9KB)를 넘으면 시트에서 직접 읽음
+  });
+  Object.keys(props.getProperties()).forEach(k => { if (k.indexOf('pr_') === 0 && !keep[k]) props.deleteProperty(k); });
+  if (Object.keys(keep).length) props.setProperties(keep);
+}
+
+function buildReport(settings, p, allQuotes, updatedAt) {
+  const qs = allQuotes.filter(q => q && !q.deleted && q.partnerId === p.id);
   const mask = n => {
     n = String(n || '').trim();
-    if (!n || n.length > 4 || !/^[가-힣]+$/.test(n)) return '고객';
-    return n.charAt(0) + new Array(Math.max(1, n.length - 1) + 1).join('*');
+    if (!/^[가-힣]/.test(n)) return '고객';
+    return n.charAt(0) + (n.length === 2 ? '*' : '**');
   };
   const items = qs.map(q => {
     const done = q.status === '시공완료';
@@ -96,7 +118,7 @@ function partnerReport(ss, key) {
   const done = items.filter(x => x.status === '시공완료');
   const co = settings.company || {};
   return {
-    ok: true,
+    ok: true, v: 2,
     company: { name: co.name || '', phone: co.phone || '', address: co.address || '', bizNo: co.bizNo || '' },
     partner: { name: p.name, code: p.code, fee: Number(p.fee) || 0, bank: p.bank || '', account: p.account || '', holder: p.holder || '' },
     summary: {
@@ -106,7 +128,7 @@ function partnerReport(ss, key) {
       unpaid: done.filter(x => !x.paid).reduce((a, x) => a + x.fee, 0)
     },
     items: items,
-    updatedAt: readMeta(ss).pushedAt || ''
+    updatedAt: updatedAt
   };
 }
 
@@ -149,13 +171,15 @@ function push(ss, data) {
     sh.getRange(1, 1, 1, rows[0].length).setFontWeight('bold').setBackground('#fff4ec');
     sh.hideColumns(rows[0].length);
   });
-  const meta = JSON.stringify({ settings: data.settings || null, settingsAt: data.settingsAt || '', seq: data.seq || {}, pushedAt: new Date().toISOString() });
+  const pushedAt = new Date().toISOString();
+  const meta = JSON.stringify({ settings: data.settings || null, settingsAt: data.settingsAt || '', seq: data.seq || {}, pushedAt: pushedAt });
   const ms = sheetOf(ss, META_SHEET);
   ms.clearContents();
   const parts = [];
   for (let i = 0; i < meta.length; i += CHUNK) parts.push([meta.slice(i, i + CHUNK)]);
   ms.getRange(1, 1, parts.length, 1).setValues(parts);
   ms.hideSheet();
+  try { savePartnerReports(data, pushedAt); } catch (e) { /* 실패해도 동기화는 계속 */ }
 }
 
 function pull(ss) {

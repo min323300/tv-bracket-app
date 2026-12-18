@@ -7,11 +7,11 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 헷갈리는 0·O·1·
 
 function normName(s) { return String(s || '').replace(/[\s()㈜·.\-_]|주식회사|\(주\)/g, '').toLowerCase(); }
 
-/* 업체에 보내는 고객 이름: 성만 남기고 가림. 이름 칸에 아파트명 등 긴 글이 들어간 경우는 '고객' */
+/* 업체에 보내는 고객 이름: 첫 글자(성)만 남기고 가림 (길이와 상관없이 별표 2개). 한글이 아니면 '고객' */
 function maskName(n) {
   n = String(n || '').trim();
-  if (!n || n.length > 4 || !/^[가-힣]+$/.test(n)) return '고객';
-  return n[0] + '*'.repeat(Math.max(1, n.length - 1));
+  if (!/^[가-힣]/.test(n)) return '고객';
+  return n.charAt(0) + (n.length === 2 ? '*' : '**');
 }
 
 const Partners = {
@@ -326,7 +326,8 @@ const PartnersView = {
     try {
       if (typeof Sync !== 'undefined' && Sync.run) await Sync.run(false); // 새 키를 시트에 먼저 올림
       const d = await (await fetch(`${url}?k=${encodeURIComponent(p.viewKey)}`)).json();
-      if (d.ok && d.partner) return true;
+      if (d.ok && d.partner && d.v >= 2) return true;
+      if (d.ok && d.partner) { this.scriptGuide(); return false; } // 예전 버전(느림) → 새 버전 안내
       if (d.msg || d.error === undefined) { this.scriptGuide(); return false; }
       if (d.error === 'not_found') { toast('시트에 아직 반영 전입니다. 잠시 후 다시 눌러 주세요'); return false; }
       return true;
