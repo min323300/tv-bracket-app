@@ -432,3 +432,6 @@ html, body { overflow-x: hidden; }
 .link-group.biz { background: #eef4ff; }
 .link-group.biz > small { color: #1d4ed8; }
 .link-group.biz .btn { border-color: #bfd3ff; color: #1d4ed8; }
+
+.p-head { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 2px 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.p-arrow { font-size: 14px; color: #888; padding: 6px; }
