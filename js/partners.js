@@ -65,8 +65,26 @@ const Partners = {
     return {
       count: qs.filter(q => q.status !== '취소').length, done: done.length,
       unpaidCount: unpaid.length, unpaid: unpaid.reduce((a, q) => a + this.fee(q), 0),
-      paid: done.filter(q => q.refPaid).reduce((a, q) => a + this.fee(q), 0)
+      paid: done.filter(q => q.refPaid).reduce((a, q) => a + this.fee(q), 0),
+      sales: done.reduce((a, q) => a + num(q.total), 0) // 이 업체 소개로 올린 시공 매출
     };
+  },
+  /* 전체 업체 합계 */
+  totals() {
+    const t = { done: 0, sales: 0, paid: 0, unpaid: 0, unpaidCount: 0 };
+    this.list().forEach(p => { const st = this.stats(p.id); Object.keys(t).forEach(k => t[k] += st[k]); });
+    return t;
+  },
+  /* 미정산 소개비를 한 번에 입금(정산) 완료로 표시 */
+  async payAll(p, after) {
+    const unpaid = this.quotesOf(p.id).filter(q => this.earned(q) && !q.refPaid);
+    if (!unpaid.length) return;
+    const sum = unpaid.reduce((a, q) => a + this.fee(q), 0);
+    if (!(await confirmBox(`${p.name}에 소개비 ${won(sum)}(${unpaid.length}건)을 입금하셨나요?\n확인을 누르면 오늘 날짜로 입금 완료 처리됩니다.`))) return;
+    const today = ymd(), now = new Date().toISOString();
+    unpaid.forEach(q => { q.refPaid = true; q.refPaidDate = today; q.updatedAt = now; });
+    Store.save(); toast(`${p.name} ${won(sum)} 입금 완료로 처리했습니다`);
+    after && after();
   },
   unpaidTotal() {
     const us = Store.list('quotes').filter(q => this.earned(q) && !q.refPaid);
@@ -145,7 +163,7 @@ const Partners = {
 /* ----- 화면: 소개업체 목록 · 업체별 소개 내역/정산 ----- */
 const PartnersView = {
   render(el) {
-    const s = Store.settings, ps = Partners.list(), tot = Partners.unpaidTotal();
+    const s = Store.settings, ps = Partners.list(), tot = Partners.unpaidTotal(), all = Partners.totals();
     const orphan = Store.list('quotes').filter(q => q.refCode && !q.partnerId);
     el.innerHTML = `
       <section class="card">
@@ -153,7 +171,9 @@ const PartnersView = {
         <p class="small muted">업체마다 전용 링크를 만들어 전달하세요. 고객이 그 링크로 문의하면 <b>자동으로 그 업체 소개 고객</b>으로 기록되고, 시공 완료되면 소개비가 쌓입니다. 일반 링크로 온 고객에게는 "어느 업체의 소개로 오셨나요?" 칸이 보입니다.</p>
         <div class="stats mt">
           <div class="stat"><small>등록 업체</small><b>${ps.length}곳</b></div>
-          <div class="stat"><small>미정산 소개비</small><b>${won(tot.amount)}</b><small>${tot.count}건</small></div>
+          <div class="stat"><small>소개 시공 실적</small><b>${all.done}건</b><small>매출 ${won(all.sales)}</small></div>
+          <div class="stat"><small>나갈 소개비 (미정산)</small><b style="color:var(--orange-dark,#ea580c)">${won(tot.amount)}</b><small>${tot.count}건</small></div>
+          <div class="stat"><small>지급한 소개비 (입금 완료)</small><b>${won(all.paid)}</b></div>
         </div>
         <div class="money-row mt"><span>새 업체 기본 소개비<br><small class="muted">시공 완료 1건당</small></span><input class="input money" id="refFee" value="${moneyVal(s.refFee)}"></div>
         <button class="btn primary block mt" id="addPartner">＋ 소개업체 추가</button>
@@ -169,15 +189,21 @@ const PartnersView = {
             <a class="row" href="#partner/${esc(p.id)}" style="text-decoration:none;color:inherit">
               <b style="font-size:18px;flex:1">${esc(p.name)}</b><span class="badge src">${esc(p.type || '기타')}</span></a>
             <div class="small muted">코드 ${esc(p.code)}${p.phone ? ' · ' + esc(p.phone) : ''}</div>
-            <div class="small muted">소개 ${st.count}건 · 시공완료 ${st.done}건 · 소개비 ${won(p.fee)}/건</div>
-            ${st.unpaid ? `<div class="small" style="color:var(--orange-dark,#ea580c);font-weight:700">미정산 ${won(st.unpaid)} (${st.unpaidCount}건)</div>` : ''}
+            <table class="lines mt small">
+              <tr><td>실적 (시공 완료)</td><td><b>${st.done}건</b>${st.count > st.done ? ` <small class="muted">/ 진행 중 ${st.count - st.done}건</small>` : ''}</td></tr>
+              <tr><td>소개로 올린 매출</td><td>${won(st.sales)}</td></tr>
+              <tr><td>소개비 합계 <small class="muted">(${won(p.fee)}/건)</small></td><td>${won(st.paid + st.unpaid)}</td></tr>
+              <tr><td>└ 입금 완료</td><td>${won(st.paid)}</td></tr>
+              <tr><td>└ 나갈 돈 (미정산)</td><td style="color:var(--orange-dark,#ea580c);font-weight:700">${won(st.unpaid)}${st.unpaidCount ? ` (${st.unpaidCount}건)` : ''}</td></tr>
+            </table>
+            ${st.unpaid ? `<button class="btn sm primary block mt" data-ppay="${esc(p.id)}">💰 ${won(st.unpaid)} 입금 처리</button>` : ''}
             <div class="grid2 mt">
               <button class="btn sm" data-copy="${esc(p.id)}">🔗 링크 복사</button>
               <a class="btn sm" href="#partner/${esc(p.id)}">📱 QR·링크·정산</a>
               <button class="btn sm" data-pedit="${esc(p.id)}">✏️ 수정</button>
               <button class="btn sm danger" data-pdel="${esc(p.id)}">🗑️ 삭제</button>
             </div>
-            <button class="btn sm primary block mt" data-pwork="${esc(p.id)}">＋ 소개 시공 직접 입력 (설치비·소개비)</button>
+            <button class="btn sm block mt" data-pwork="${esc(p.id)}">＋ 소개 시공 직접 입력 (설치비·소개비)</button>
           </div>`;
         }).join('') || '<div class="empty">아직 등록한 소개업체가 없습니다.<br>위의 [소개업체 추가]로 이삿짐센터·통신사·입주청소 업체 등을 등록하세요.</div>'}
       </div>
@@ -196,6 +222,8 @@ const PartnersView = {
       if (ed) this.edit(ed, () => this.render(el));
       const dl = e.target.closest('[data-pdel]')?.dataset.pdel;
       if (dl) this.drop(Partners.get(dl), () => this.render(el));
+      const pp = e.target.closest('[data-ppay]')?.dataset.ppay;
+      if (pp) Partners.payAll(Partners.get(pp), () => this.render(el));
       const wk = e.target.closest('[data-pwork]')?.dataset.pwork;
       if (wk) this.addWork(Partners.get(wk), () => this.render(el));
     };
@@ -327,14 +355,14 @@ const PartnersView = {
         </div>
         <button class="btn block mt" id="pShare">🔗 링크를 카톡·문자로 보내기</button>
         <div class="stats mt">
-          <div class="stat"><small>소개 (취소 제외)</small><b>${st.count}건</b></div>
-          <div class="stat"><small>시공 완료</small><b>${st.done}건</b></div>
-          <div class="stat"><small>미정산</small><b>${won(st.unpaid)}</b></div>
-          <div class="stat"><small>정산 완료</small><b>${won(st.paid)}</b></div>
+          <div class="stat"><small>실적 (시공 완료)</small><b>${st.done}건</b><small>소개 ${st.count}건 중</small></div>
+          <div class="stat"><small>소개로 올린 매출</small><b>${won(st.sales)}</b></div>
+          <div class="stat"><small>나갈 소개비 (미정산)</small><b style="color:var(--orange-dark,#ea580c)">${won(st.unpaid)}</b><small>${st.unpaidCount}건</small></div>
+          <div class="stat"><small>입금 완료</small><b>${won(st.paid)}</b></div>
         </div>
         ${unpaid.length ? `<div class="grid2 mt">
           <button class="btn" id="pCopy">📋 정산 문구</button>
-          <button class="btn primary" id="pPayAll">✓ ${unpaid.length}건 정산 완료</button></div>` : ''}
+          <button class="btn primary" id="pPayAll">💰 ${won(st.unpaid)} 입금 처리</button></div>` : ''}
       </section>
       <section class="card">
         <h2>소개 고객 (${qs.length}건)</h2>
@@ -345,7 +373,7 @@ const PartnersView = {
               ${Partners.earned(q)
                 ? `<span>소개비 <input class="input money" data-fee="${esc(q.id)}" value="${moneyVal(q.refFee)}" style="width:96px;min-height:36px;display:inline-block"></span>
                    <span class="spacer"></span>
-                   <label class="check" style="margin:0"><input type="checkbox" data-paid="${esc(q.id)}" ${q.refPaid ? 'checked' : ''}> 정산 완료${q.refPaidDate ? ` <small class="muted">${esc(q.refPaidDate.slice(5).replace('-', '/'))}</small>` : ''}</label>`
+                   <label class="check" style="margin:0"><input type="checkbox" data-paid="${esc(q.id)}" ${q.refPaid ? 'checked' : ''}> 입금 완료${q.refPaidDate ? ` <small class="muted">${esc(q.refPaidDate.slice(5).replace('-', '/'))}</small>` : ''}</label>`
                 : `<span class="muted">${q.status === '취소' ? '취소된 건 · 소개비 없음' : `시공 완료되면 소개비 ${won(q.refFee)}`}</span>`}
             </div></div>`).join('') || '<div class="empty">아직 이 링크로 들어온 고객이 없습니다.</div>'}</div>
       </section>`;
@@ -369,13 +397,7 @@ const PartnersView = {
     const ac = $('#pAcct', el);
     if (ac) ac.onclick = async () => { await copyText(`${p.bank || ''} ${p.account}`.trim()); toast('계좌번호를 복사했습니다. 은행 앱에 붙여넣으세요'); };
     const payAll = $('#pPayAll', el);
-    if (payAll) payAll.onclick = async () => {
-      const sum = unpaid.reduce((a, q) => a + Partners.fee(q), 0);
-      if (!(await confirmBox(`${p.name} 미정산 ${unpaid.length}건, ${won(sum)}을 정산 완료로 표시할까요?`))) return;
-      const today = ymd(), now = new Date().toISOString();
-      unpaid.forEach(q => { q.refPaid = true; q.refPaidDate = today; q.updatedAt = now; });
-      Store.save(); toast('정산 완료로 표시했습니다'); this.renderDetail(el, id);
-    };
+    if (payAll) payAll.onclick = () => Partners.payAll(p, () => this.renderDetail(el, id));
     const cp = $('#pCopy', el);
     if (cp) cp.onclick = async () => { await copyText(this.settleText(p, unpaid)); toast('정산 내역을 복사했습니다'); };
     el.addEventListener('change', e => {
