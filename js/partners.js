@@ -315,22 +315,41 @@ const PartnersView = {
     if (!(await this.checkScript(p))) return;
     const co = Store.settings.company.name;
     const text = `[${co}] ${p.name} 사장님 전용 소개 실적·소개비 확인 링크입니다.\n소개해 주신 고객의 시공 현황과 입금 내역을 언제든 보실 수 있어요. (다른 분께는 공유하지 마세요)\n${link}`;
-    await copyText(text);
-    if (DocView.isMobile() && navigator.share) { try { await navigator.share({ text }); return; } catch { /* 취소 */ } }
-    toast('실적 확인 링크를 복사했습니다. 업체 사장님께 카톡·문자로 보내 주세요');
+    // 시트에 올리느라 시간이 지나면 브라우저가 자동 복사를 막으므로, 확인 창에서 한 번 더 눌러 복사
+    const mobile = DocView.isMobile() && navigator.share;
+    openModal(`
+      <h2>📊 ${esc(p.name)} 실적 확인 링크</h2>
+      <p class="small muted">${esc(p.name)} 사장님께만 보내세요. 한 번 보내면 언제든 실적·입금 내역을 볼 수 있어요.</p>
+      <div class="small" style="background:#eef4ff;border-radius:10px;padding:10px;white-space:pre-wrap;word-break:break-all">${esc(text)}</div>
+      <div class="grid2 mt">
+        <button type="button" class="btn ${mobile ? '' : 'primary'}" data-a="copy">📋 복사</button>
+        ${mobile ? '<button type="button" class="btn primary" data-a="share">📤 카톡으로 보내기</button>' : '<button type="button" class="btn" data-a="close">닫기</button>'}
+      </div>
+      ${mobile ? '<button type="button" class="btn block mt" data-a="close">닫기</button>' : '<p class="small muted mt">복사한 뒤 PC 카카오톡 채팅방에 Ctrl+V 하세요.</p>'}`, sheet => {
+      sheet.onclick = async e => {
+        const a = e.target.closest('[data-a]')?.dataset.a;
+        if (a === 'close') closeModal();
+        if (a === 'copy') { await copyText(text); toast(`${p.name} 실적 확인 링크를 복사했습니다`); }
+        if (a === 'share') { try { await navigator.share({ text }); } catch { /* 취소 */ } }
+      };
+    });
   },
 
   /* 구글 스크립트가 실적 페이지를 지원하는 새 버전인지 확인 (예전 버전이면 업데이트 방법 안내) */
   async checkScript(p) {
     const url = Store.settings.sheet.url;
     try {
-      if (typeof Sync !== 'undefined' && Sync.run) await Sync.run(false); // 새 키를 시트에 먼저 올림
+      // 새 키를 시트에 먼저 올림. 자동 동기화가 돌고 있으면 끝날 때까지 기다렸다가 한 번 더 올림
+      if (typeof Sync !== 'undefined' && Sync.run) {
+        toast('업체 링크를 시트에 올리는 중…');
+        for (let i = 0; i < 30 && Sync.busy; i++) await new Promise(r => setTimeout(r, 500));
+        await Sync.run(false);
+      }
       const d = await (await fetch(`${url}?k=${encodeURIComponent(p.viewKey)}`)).json();
       if (d.ok && d.partner && d.v >= 2) return true;
       if (d.ok && d.partner) { this.scriptGuide(); return false; } // 예전 버전(느림) → 새 버전 안내
       if (d.msg || d.error === undefined) { this.scriptGuide(); return false; }
-      if (d.error === 'not_found') { toast('시트에 아직 반영 전입니다. 잠시 후 다시 눌러 주세요'); return false; }
-      return true;
+      return true; // 아직 반영 전이어도 링크는 그대로 쓸 수 있음 (다음 동기화 때 반영)
     } catch { return true; } // 인터넷이 안 되면 링크만 먼저 보냄
   },
   scriptGuide() {
