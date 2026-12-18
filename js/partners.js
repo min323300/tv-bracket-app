@@ -211,10 +211,14 @@ const PartnersView = {
       <div class="list">
         ${ps.filter(p => !this.type || (p.type || '기타') === this.type).map(p => {
           const st = Partners.stats(p.id);
+          const open = this.opened.has(p.id);
           return `<div class="card partner">
-            <a class="row" href="#partner/${esc(p.id)}" style="text-decoration:none;color:inherit">
-              <b style="font-size:18px;flex:1">${esc(p.name)}</b><span class="badge src">${esc(p.type || '기타')}</span></a>
-            <div class="small muted">코드 ${esc(p.code)}${p.phone ? ' · ' + esc(p.phone) : ''}</div>
+            <button type="button" class="p-head" data-ptoggle="${esc(p.id)}" aria-expanded="${open}">
+              <span style="flex:1;min-width:0"><b style="font-size:18px">${esc(p.name)}</b> <span class="badge src">${esc(p.type || '기타')}</span>
+                <span class="small muted" style="display:block">시공 ${st.done}건${st.unpaid ? ` · <b style="color:var(--orange-dark,#ea580c)">미정산 ${won(st.unpaid)}</b>` : ''}</span></span>
+              <span class="p-arrow">${open ? '▲' : '▼'}</span></button>
+            <div class="p-body" ${open ? '' : 'hidden'}>
+            <div class="small muted mt">코드 ${esc(p.code)}${p.phone ? ' · ' + esc(p.phone) : ''}</div>
             <table class="lines mt small">
               <tr><td>실적 (시공 완료)</td><td><b>${st.done}건</b>${st.count > st.done ? ` <small class="muted">/ 진행 중 ${st.count - st.done}건</small>` : ''}</td></tr>
               <tr><td>소개로 올린 매출</td><td>${won(st.sales)}</td></tr>
@@ -236,6 +240,7 @@ const PartnersView = {
               <button class="btn sm" data-pedit="${esc(p.id)}">✏️ 수정</button>
               <button class="btn sm danger" data-pdel="${esc(p.id)}">🗑️ 삭제</button>
             </div>
+            </div>
           </div>`;
         }).join('') || '<div class="empty">아직 등록한 소개업체가 없습니다.<br>위의 [소개업체 추가]로 이삿짐센터·통신사·입주청소 업체 등을 등록하세요.</div>'}
       </div>
@@ -246,6 +251,15 @@ const PartnersView = {
     $('#refFee', el).oninput = e => { s.refFee = num(e.target.value); this.touch(); };
     $('#addPartner', el).onclick = () => this.edit(null, () => this.render(el));
     el.onclick = e => {
+      const tg = e.target.closest('[data-ptoggle]');
+      if (tg) {
+        const pid = tg.dataset.ptoggle, open = !this.opened.has(pid);
+        if (open) this.opened.add(pid); else this.opened.delete(pid);
+        tg.setAttribute('aria-expanded', open);
+        tg.querySelector('.p-arrow').textContent = open ? '▲' : '▼';
+        tg.nextElementSibling.hidden = !open;
+        return;
+      }
       const id = e.target.closest('[data-copy]')?.dataset.copy;
       if (id) this.share(Partners.get(id));
       const t = e.target.closest('[data-ptype]');
@@ -265,6 +279,7 @@ const PartnersView = {
     };
   },
   type: '',
+  opened: new Set(), // 펼쳐 둔 업체 (기본은 모두 접힘)
 
   /* 업체 삭제: 링크는 더 이상 업체로 연결되지 않고, 지난 소개 기록은 업체명 그대로 남음 */
   async drop(p, after) {
