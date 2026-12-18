@@ -1,19 +1,44 @@
 /* 고객 관리 · 일정(달력) */
 function custKey(q) { return phoneKey(q.customer?.phone) || 'n:' + (q.customer?.name || ''); }
 
+/* 문의 페이지(업체 링크 포함)로 새로 들어온 문의: 확인 전까지 🆕 표시 + 하단 메뉴 숫자 */
+const NewInq = {
+  list() { return Store.list('quotes').filter(q => q.unread).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')); },
+  seen(id) { const q = Store.get('quotes', id); if (q && q.unread) { delete q.unread; Store.upsert('quotes', q); } },
+  seenAll() { this.list().forEach(q => { delete q.unread; Store.upsert('quotes', q); }); },
+  section() {
+    const qs = this.list();
+    if (!qs.length) return '';
+    return `<section class="card new-inq">
+      <div class="row"><h2 style="flex:1;margin:0">🆕 새 문의 ${qs.length}건</h2><button type="button" class="btn sm" data-seenall>모두 확인</button></div>
+      <p class="small muted">문의 페이지·업체 링크로 들어온 문의입니다. 확인하면 표시가 사라져요.</p>
+      <div class="list">${qs.map(q => `<div class="item-wrap">${quoteItem(q, { showAddr: true })}
+        <div class="item-actions one"><button type="button" class="btn sm" data-seen="${q.id}">✓ 확인</button></div></div>`).join('')}</div>
+    </section>`;
+  },
+  badge() {
+    const n = this.list().length, a = $('.tabbar a[data-tab="customers"]');
+    if (!a) return;
+    let b = a.querySelector('.tab-badge');
+    if (!n) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('i'); b.className = 'tab-badge'; a.appendChild(b); }
+    b.textContent = n > 99 ? '99+' : n;
+  }
+};
+
 function quoteItem(q, opts = {}) {
   const lv = q.visitDate ? Alarm.level(q) : '';
   const lb = lv ? Alarm.label(q) : '';
   const tel = phoneKey(q.customer.phone);
   const a = `<a class="item ${lv ? 'u-' + lv : ''}" href="#doc/${q.id}">
-    <div class="top"><span class="badge s-${q.status}">${q.status}</span>
+    <div class="top">${q.unread ? '<span class="badge ub-red">🆕 새 문의</span>' : ''}<span class="badge s-${q.status}">${q.status}</span>
       ${lb ? `<span class="badge ub-${lv}">${lb}</span>` : ''}
       ${q.source ? `<span class="badge src">${esc(q.source)}</span>` : ''}
       ${q.partnerId ? `<span class="badge src">🤝 ${esc(q.partnerName || '소개')}</span>` : q.refCode ? `<span class="badge src">🤝 코드 ${esc(q.refCode)}</span>` : ''}
       ${q.workStart && !q.workEnd ? '<span class="badge ub-red">시공 중</span>' : ''}
       <b>${esc(q.customer.name || '이름 없음')}</b>
       <span class="amt">${q.booking && !num(q.total) ? '<span class="muted small">금액 미정</span>' : won(q.total)}</span></div>
-    <div class="meta">${q.fromSheet ? '📋 시트 기록' : q.booking ? '📞 전화 예약' : esc(q.no)} · ${esc(q.calc?.sizeLabel || '')}${q.method === 'nodrill' ? ' · 무타공' : ''}
+    <div class="meta">${q.fromSheet ? '📋 시트 기록' : q.inquiry ? '🌐 문의 페이지' : q.booking ? '📞 전화 예약' : esc(q.no)} · ${esc(q.calc?.sizeLabel || '')}${q.method === 'nodrill' ? ' · 무타공' : ''}
       ${q.visitDate ? ` · 📅 ${fmtDate(q.visitDate)} ${esc(visitLabel(q))}` : ''}
       ${q.worker || WorkLog.minutes(q) != null ? `<br>👷 ${esc(q.worker || '시공자 미입력')}${WorkLog.minutes(q) != null ? ' · ⏱ ' + WorkLog.fmt(WorkLog.minutes(q)) : ''}` : ''}
       ${opts.showAddr && q.customer.address ? `<br>📍 ${esc(q.customer.address)}` : ''}
@@ -75,6 +100,7 @@ const CustomersView = {
           ${STATUSES.map(s => `<button data-f="${s}" class="${this.filter === s ? 'on' : ''}">${s}</button>`).join('')}
         </div>
       </div>
+      ${NewInq.section()}
       <div class="list" id="custList"></div>`;
     $('#custSearch').oninput = e => { this.term = e.target.value; this.renderList(); };
     $('#custSrc').onchange = e => { this.src = e.target.value; this.renderList(); };

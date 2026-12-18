@@ -5,6 +5,7 @@ const DocView = {
   render(el, id) {
     const q = Store.get('quotes', id);
     if (!q) { el.innerHTML = '<div class="empty">견적을 찾을 수 없습니다.<br><a href="#customers">고객 목록으로</a></div>'; return; }
+    if (q.unread) { NewInq.seen(q.id); NewInq.badge(); } // 열어 보면 확인한 것으로
     el.innerHTML = `
       <div class="card no-print">
         <div class="row wrap">

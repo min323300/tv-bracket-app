@@ -1,5 +1,5 @@
 /* 앱 시작 · 화면 이동 · 홈 화면 */
-const APP_VERSION = '1.9.3';
+const APP_VERSION = '1.9.4';
 
 const App = {
   installEvt: null,
@@ -34,6 +34,7 @@ const App = {
     r.render(fresh, arg);
     window.scrollTo(0, keepScroll ? y : 0);
     Sync.updatePill();
+    NewInq.badge();
   },
 
   /* 연결 링크로 들어오면 구글 시트 연결 정보를 이 기기에 저장하고 바로 동기화 */
@@ -66,6 +67,7 @@ const App = {
     const draftTotal = draft && !draft.id ? calcQuote(draft).total : 0;
     const recent = [...qs].sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '')).slice(0, 5);
     el.innerHTML = `
+      ${NewInq.section()}
       <a class="hero-btn" href="#reply">⚡ 당근 문의 빠른 답장</a>
       <a class="btn block" href="#quote" id="newQuoteBtn" style="margin-bottom:12px">＋ 새 견적서 작성</a>
       ${draftTotal ? `<a class="item" href="#quote" style="margin-bottom:12px">📝 작성 중인 견적 이어서 하기 · <b>${won(draftTotal)}</b></a>` : ''}
@@ -106,6 +108,14 @@ const App = {
   init() {
     Store.load();
     window.addEventListener('hashchange', () => this.render());
+    // 새 문의 확인 버튼 (홈·고객 화면 공통)
+    document.addEventListener('click', e => {
+      const one = e.target.closest('[data-seen]'), all = e.target.closest('[data-seenall]');
+      if (!one && !all) return;
+      e.preventDefault();
+      if (one) NewInq.seen(one.dataset.seen); else NewInq.seenAll();
+      this.render(true);
+    });
     window.addEventListener('online', () => { Sync.updatePill(); if (Store.data.meta.dirty) Sync.run(false); });
     window.addEventListener('offline', () => Sync.updatePill());
     window.addEventListener('beforeinstallprompt', e => {
