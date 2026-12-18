@@ -11,16 +11,19 @@ const SalesView = {
         <button data-t="stats" class="${this.tab === 'stats' ? 'on' : ''}">매출 통계</button>
         <button data-t="ledger" class="${this.tab === 'ledger' ? 'on' : ''}">브라켓 매입·판매</button>
         <button data-t="expense" class="${this.tab === 'expense' ? 'on' : ''}">광고비·경비</button>
+        <button data-t="partners" class="${this.tab === 'partners' ? 'on' : ''}">🤝 소개업체</button>
       </div>
       <div id="salesBody" class="mt"></div>`;
     $('#salesTabs').onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       this.tab = b.dataset.t; this.render(el);
     };
+    $('#salesTabs .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     const body = $('#salesBody');
     if (this.tab === 'stats') this.renderStats(body);
     if (this.tab === 'ledger') this.renderLedger(body);
     if (this.tab === 'expense') this.renderExpense(body);
+    if (this.tab === 'partners') PartnersView.render(body);
   },
 
   /* 기간 [start, end) 계산 */
@@ -102,11 +105,6 @@ const SalesView = {
       <section class="card">
         <h2>시공 시간 · 시공자별 (${r.label})</h2>
         ${WorkLog.statsHtml(m.done)}
-      </section>
-      <section class="card">
-        <h2>🤝 소개업체 · 소개비</h2>
-        ${(() => { const u = Partners.unpaidTotal(); return `<p class="small">${Partners.list().length ? `등록 업체 ${Partners.list().length}곳 · 미정산 <b>${won(u.amount)}</b> (${u.count}건)` : '업체별 전용 예약 링크를 만들면 소개 고객과 소개비가 자동으로 정리됩니다.'}</p>`; })()}
-        <a class="btn block" href="#partners">소개업체 관리 · 정산</a>
       </section>
       <section class="card">
         <h2>문의 경로별 (${r.label})</h2>

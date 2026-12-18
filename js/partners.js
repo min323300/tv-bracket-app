@@ -186,7 +186,7 @@ const PartnersView = {
     bindMoneyInputs(el);
     $('#refFee', el).oninput = e => { s.refFee = num(e.target.value); this.touch(); };
     $('#addPartner', el).onclick = () => this.edit(null, () => this.render(el));
-    el.addEventListener('click', e => {
+    el.onclick = e => {
       const id = e.target.closest('[data-copy]')?.dataset.copy;
       if (id) this.share(Partners.get(id));
       const t = e.target.closest('[data-ptype]');
@@ -195,7 +195,7 @@ const PartnersView = {
       if (ed) this.edit(ed, () => this.render(el));
       const dl = e.target.closest('[data-pdel]')?.dataset.pdel;
       if (dl) this.drop(Partners.get(dl), () => this.render(el));
-    });
+    };
   },
   type: '',
 
@@ -210,7 +210,7 @@ const PartnersView = {
     const s = Store.settings;
     s.partners = s.partners.filter(x => x.id !== p.id);
     this.touch(); toast('삭제했습니다');
-    if (location.hash !== '#partners') location.hash = '#partners';
+    if (location.hash.startsWith('#partner/')) location.hash = '#partners';
     else after && after();
   },
 
