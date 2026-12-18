@@ -196,6 +196,10 @@ const PartnersView = {
               <tr><td>└ 입금 완료</td><td>${won(st.paid)}</td></tr>
               <tr><td>└ 나갈 돈 (미정산)</td><td style="color:var(--orange-dark,#ea580c);font-weight:700">${won(st.unpaid)}${st.unpaidCount ? ` (${st.unpaidCount}건)` : ''}</td></tr>
             </table>
+            ${p.account ? `<div class="row small mt" style="background:#f7f7f7;padding:8px 10px;border-radius:10px">
+              <span style="flex:1">💳 ${esc([p.bank, p.account].filter(Boolean).join(' '))}${p.holder ? `<br><small class="muted">예금주 ${esc(p.holder)}</small>` : ''}</span>
+              <button class="btn sm" data-pacct="${esc(p.id)}">계좌 복사</button></div>` : '<div class="small muted mt">💳 계좌 미등록 · ✏️ 수정에서 은행·계좌·예금주 입력</div>'}
+            <button class="btn sm block mt" data-preport="${esc(p.id)}">📋 실적·입금 내역 복사 (문자 보내기용)</button>
             ${st.unpaid ? `<button class="btn sm primary block mt" data-ppay="${esc(p.id)}">💰 ${won(st.unpaid)} 입금 처리</button>` : ''}
             <div class="grid2 mt">
               <button class="btn sm" data-copy="${esc(p.id)}">🔗 링크 복사</button>
@@ -222,6 +226,10 @@ const PartnersView = {
       if (ed) this.edit(ed, () => this.render(el));
       const dl = e.target.closest('[data-pdel]')?.dataset.pdel;
       if (dl) this.drop(Partners.get(dl), () => this.render(el));
+      const ac = e.target.closest('[data-pacct]')?.dataset.pacct;
+      if (ac) this.copyAccount(Partners.get(ac));
+      const rp = e.target.closest('[data-preport]')?.dataset.preport;
+      if (rp) this.copyReport(Partners.get(rp));
       const pp = e.target.closest('[data-ppay]')?.dataset.ppay;
       if (pp) Partners.payAll(Partners.get(pp), () => this.render(el));
       const wk = e.target.closest('[data-pwork]')?.dataset.pwork;
@@ -354,6 +362,7 @@ const PartnersView = {
           <button class="btn sm primary" id="pCopyLink">링크 복사</button>
         </div>
         <button class="btn block mt" id="pShare">🔗 링크를 카톡·문자로 보내기</button>
+        <button class="btn block mt" id="pReport">📋 실적·입금 내역 복사 (문자 보내기용)</button>
         <div class="stats mt">
           <div class="stat"><small>실적 (시공 완료)</small><b>${st.done}건</b><small>소개 ${st.count}건 중</small></div>
           <div class="stat"><small>소개로 올린 매출</small><b>${won(st.sales)}</b></div>
@@ -381,6 +390,7 @@ const PartnersView = {
     $('#pEdit', el).onclick = () => this.edit(p.id, () => App.render());
     $('#pDel', el).onclick = () => this.drop(p);
     $('#pShare', el).onclick = () => this.share(p);
+    $('#pReport', el).onclick = () => this.copyReport(p);
     $('#pAddWork', el).onclick = () => this.addWork(p, () => this.renderDetail(el, id));
     $('#pCopyLink', el).onclick = async () => { await copyText(Partners.link(p)); toast('링크를 복사했습니다'); };
     const qrCv = this.qrCard(p);
@@ -395,7 +405,7 @@ const PartnersView = {
       else { downloadBlob(file, qrName); toast('이 기기는 바로 보내기가 안 돼서 이미지로 저장했습니다'); }
     };
     const ac = $('#pAcct', el);
-    if (ac) ac.onclick = async () => { await copyText(`${p.bank || ''} ${p.account}`.trim()); toast('계좌번호를 복사했습니다. 은행 앱에 붙여넣으세요'); };
+    if (ac) ac.onclick = () => this.copyAccount(p);
     const payAll = $('#pPayAll', el);
     if (payAll) payAll.onclick = () => Partners.payAll(p, () => this.renderDetail(el, id));
     const cp = $('#pCopy', el);
@@ -499,6 +509,36 @@ const PartnersView = {
     g.fillStyle = '#222'; g.font = font(700, 24);
     g.fillText([co.name, co.phone].filter(Boolean).join(' · '), W / 2, top + qs + cell * 4 + 125);
     return cv;
+  },
+
+  async copyAccount(p) {
+    if (!p || !p.account) return;
+    await copyText(`${p.bank || ''} ${p.account}`.trim());
+    toast(`계좌번호를 복사했습니다${p.holder ? ` (예금주 ${p.holder})` : ''}. 은행 앱에 붙여넣으세요`);
+  },
+  async copyReport(p) {
+    if (!p) return;
+    await copyText(this.reportText(p));
+    toast('실적·입금 내역을 복사했습니다. 문자·카톡에 붙여넣으세요');
+  },
+
+  /* 업체에 보내는 전체 실적·입금 내역: 시공 완료 건별 소개비와 입금 여부, 받으실 계좌. 고객은 성만 표시 */
+  reportText(p) {
+    const co = Store.settings.company.name, st = Partners.stats(p.id);
+    const done = Partners.quotesOf(p.id).filter(q => Partners.earned(q))
+      .sort((a, b) => (a.doneDate || a.visitDate || a.date || '').localeCompare(b.doneDate || b.visitDate || b.date || ''));
+    const md = d => d ? d.slice(5).replace('-', '/') : '';
+    const lines = done.map(q => {
+      const nm = q.customer.name ? q.customer.name[0] + '*'.repeat(Math.max(1, q.customer.name.length - 1)) + ' 님' : '고객님';
+      const size = q.calc?.sizeLabel && q.calc.sizeLabel !== '크기 미정' ? q.calc.sizeLabel + ' ' : '';
+      return `· ${md(q.doneDate || q.visitDate || q.date)} ${nm} ${size}설치 완료 — ${won(Partners.fee(q))} ${q.refPaid ? `(입금 완료${q.refPaidDate ? ' ' + md(q.refPaidDate) : ''})` : '(입금 예정)'}`;
+    });
+    const acct = [p.bank, p.account, p.holder && `예금주 ${p.holder}`].filter(Boolean).join(' ');
+    return [`[${co}] ${p.name} 소개 실적 안내 (${md(ymd())} 기준)`,
+      `소개 ${st.count}건 중 시공 완료 ${st.done}건`,
+      ...(lines.length ? ['', ...lines] : []),
+      '', `소개비 합계 ${won(st.paid + st.unpaid)}`, `· 입금 완료 ${won(st.paid)}`, `· 입금 예정 ${won(st.unpaid)}${st.unpaidCount ? ` (${st.unpaidCount}건)` : ''}`,
+      acct && `입금 계좌: ${acct}`, '', '소개해 주셔서 감사합니다 🙏'].filter(x => x !== false && x !== '' || x === '').join('\n').replace(/\n{3,}/g, '\n\n');
   },
 
   /* 업체에 보내는 정산 문구: 고객 연락처·상세 주소는 빼고 성만 표시 */
