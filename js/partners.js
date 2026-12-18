@@ -48,6 +48,25 @@ const Partners = {
     return base + 'ask/?ref=' + encodeURIComponent(p.code);
   },
 
+  /* 업체용 실적 확인 링크: 업체마다 추측할 수 없는 키 + 구글 시트 스크립트 배포 ID */
+  scriptId() {
+    const m = String(Store.settings.sheet?.url || '').match(/\/macros\/s\/([A-Za-z0-9_-]+)\//);
+    return m ? m[1] : '';
+  },
+  ensureViewKey(p) {
+    if (p.viewKey) return p.viewKey;
+    const a = new Uint8Array(12); crypto.getRandomValues(a);
+    p.viewKey = Array.from(a, b => 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 56]).join('');
+    Store.data.meta.settingsAt = new Date().toISOString(); Store.save();
+    return p.viewKey;
+  },
+  reportLink(p) {
+    const sid = this.scriptId();
+    if (!sid) return '';
+    const base = location.protocol === 'file:' ? 'https://min323300.github.io/tv-bracket-app/' : location.origin + location.pathname.replace(/[^/]*$/, '');
+    return `${base}partner/?k=${this.ensureViewKey(p)}&s=${sid}`;
+  },
+
   /* 견적/예약에 소개업체 붙이기 ('' 이면 떼기). 소개비는 붙이는 순간의 업체 소개비로 고정 */
   assign(q, partnerId) {
     const p = this.get(partnerId);
@@ -92,7 +111,6 @@ const Partners = {
     unpaid.forEach(q => { q.refPaid = true; q.refPaidDate = today; q.updatedAt = now; });
     Store.save(); toast(`${p.name} ${won(sum)} 입금 완료로 처리했습니다`);
     after && after();
-    PartnersView.showPaidCard(p, unpaid);
   },
   unpaidTotal() {
     const us = Store.list('quotes').filter(q => this.earned(q) && !q.refPaid);
@@ -207,15 +225,17 @@ const PartnersView = {
             ${p.account ? `<div class="row small mt" style="background:#f7f7f7;padding:8px 10px;border-radius:10px">
               <span style="flex:1">💳 ${esc([p.bank, p.account].filter(Boolean).join(' '))}${p.holder ? `<br><small class="muted">예금주 ${esc(p.holder)}</small>` : ''}</span>
               <button class="btn sm" data-pacct="${esc(p.id)}">계좌 복사</button></div>` : '<div class="small muted mt">💳 계좌 미등록 · ✏️ 수정에서 은행·계좌·예금주 입력</div>'}
-            <button class="btn sm block mt" data-preport="${esc(p.id)}">📊 실적·입금 내역 카드 (업체에 보내기)</button>
             ${st.unpaid ? `<button class="btn sm primary block mt" data-ppay="${esc(p.id)}">💰 ${won(st.unpaid)} 입금 처리</button>` : ''}
+            <button class="btn sm block mt" data-pwork="${esc(p.id)}">＋ 소개 시공 직접 입력 (설치비·소개비)</button>
+            <div class="link-group cust mt"><small>🙋 손님용 · 업체가 손님에게 전달</small>
+              <div class="grid2"><button class="btn sm" data-copy="${esc(p.id)}">🔗 예약 링크</button>
+              <a class="btn sm" href="#partner/${esc(p.id)}">📱 QR·상세</a></div></div>
+            <div class="link-group biz mt"><small>📊 업체용 · 업체 사장님만 보는 실적·입금 확인</small>
+              <button class="btn sm block" data-plink="${esc(p.id)}">📊 실적 확인 링크 보내기</button></div>
             <div class="grid2 mt">
-              <button class="btn sm" data-copy="${esc(p.id)}">🔗 링크 복사</button>
-              <a class="btn sm" href="#partner/${esc(p.id)}">📱 QR·링크·정산</a>
               <button class="btn sm" data-pedit="${esc(p.id)}">✏️ 수정</button>
               <button class="btn sm danger" data-pdel="${esc(p.id)}">🗑️ 삭제</button>
             </div>
-            <button class="btn sm block mt" data-pwork="${esc(p.id)}">＋ 소개 시공 직접 입력 (설치비·소개비)</button>
           </div>`;
         }).join('') || '<div class="empty">아직 등록한 소개업체가 없습니다.<br>위의 [소개업체 추가]로 이삿짐센터·통신사·입주청소 업체 등을 등록하세요.</div>'}
       </div>
@@ -236,8 +256,8 @@ const PartnersView = {
       if (dl) this.drop(Partners.get(dl), () => this.render(el));
       const ac = e.target.closest('[data-pacct]')?.dataset.pacct;
       if (ac) this.copyAccount(Partners.get(ac));
-      const rp = e.target.closest('[data-preport]')?.dataset.preport;
-      if (rp) this.showReportCard(Partners.get(rp));
+      const pl = e.target.closest('[data-plink]')?.dataset.plink;
+      if (pl) this.shareReportLink(Partners.get(pl));
       const pp = e.target.closest('[data-ppay]')?.dataset.ppay;
       if (pp) Partners.payAll(Partners.get(pp), () => this.render(el));
       const wk = e.target.closest('[data-pwork]')?.dataset.pwork;
@@ -266,10 +286,62 @@ const PartnersView = {
   async share(p) {
     if (!p) return;
     const link = Partners.link(p);
-    const text = `${p.name} 고객 전용 TV 설치 예약 링크입니다.\n이 링크로 문의하시면 ${p.name} 소개 고객으로 접수됩니다.\n${link}`;
+    const text = `[손님용] ${p.name} 고객 전용 TV 설치 예약 링크입니다.\n손님께 이 링크를 보내 주시면 ${p.name} 소개 고객으로 접수됩니다.\n${link}`;
     await copyText(link);
-    if (navigator.share) { try { await navigator.share({ text }); return; } catch { /* 취소 */ } }
-    toast('링크를 복사했습니다. 업체에 카톡·문자로 보내 주세요');
+    if (DocView.isMobile() && navigator.share) { try { await navigator.share({ text }); return; } catch { /* 취소 */ } }
+    toast('손님용 예약 링크를 복사했습니다. 업체에 카톡·문자로 보내 주세요');
+  },
+
+  /* 업체 사장님용 실적 확인 링크: 한 번 보내면 언제든 실적·입금 내역을 볼 수 있음 */
+  async shareReportLink(p) {
+    if (!p) return;
+    const link = Partners.reportLink(p);
+    if (!link) { toast('먼저 설정에서 구글 시트를 연결해 주세요 (실적은 시트에서 읽어 옵니다)'); return; }
+    if (!(await this.checkScript(p))) return;
+    const co = Store.settings.company.name;
+    const text = `[${co}] ${p.name} 사장님 전용 소개 실적·소개비 확인 링크입니다.\n소개해 주신 고객의 시공 현황과 입금 내역을 언제든 보실 수 있어요. (다른 분께는 공유하지 마세요)\n${link}`;
+    await copyText(text);
+    if (DocView.isMobile() && navigator.share) { try { await navigator.share({ text }); return; } catch { /* 취소 */ } }
+    toast('실적 확인 링크를 복사했습니다. 업체 사장님께 카톡·문자로 보내 주세요');
+  },
+
+  /* 구글 스크립트가 실적 페이지를 지원하는 새 버전인지 확인 (예전 버전이면 업데이트 방법 안내) */
+  async checkScript(p) {
+    const url = Store.settings.sheet.url;
+    try {
+      if (typeof Sync !== 'undefined' && Sync.run) await Sync.run(false); // 새 키를 시트에 먼저 올림
+      const d = await (await fetch(`${url}?k=${encodeURIComponent(p.viewKey)}`)).json();
+      if (d.ok && d.partner) return true;
+      if (d.msg || d.error === undefined) { this.scriptGuide(); return false; }
+      if (d.error === 'not_found') { toast('시트에 아직 반영 전입니다. 잠시 후 다시 눌러 주세요'); return false; }
+      return true;
+    } catch { return true; } // 인터넷이 안 되면 링크만 먼저 보냄
+  },
+  scriptGuide() {
+    openModal(`
+      <h2>⚙️ 구글 스크립트 업데이트가 필요해요 (처음 한 번)</h2>
+      <p class="small">업체 실적 페이지는 구글 시트에서 내용을 읽어 옵니다. 시트에 붙여 둔 스크립트를 새 버전으로 바꿔 주세요.</p>
+      <ol class="small" style="padding-left:18px;line-height:1.8">
+        <li>구글 시트 "TV설치 관리" → [확장 프로그램] → [Apps Script]</li>
+        <li>Code.gs 내용을 전부 지우고, 아래 [새 코드 복사]로 복사한 내용을 붙여넣기</li>
+        <li>맨 위 <b>SECRET_TOKEN</b> 을 원래 쓰던 비밀 키로 바꾸고 저장 (💾)</li>
+        <li>[배포] → [배포 관리] → ✏️ 연필 → 버전: <b>새 버전</b> → [배포] (주소는 그대로)</li>
+        <li>앱으로 돌아와 [실적 확인 링크 보내기]를 다시 누르기</li>
+      </ol>
+      <button type="button" class="btn primary block" data-a="code">📋 새 코드 복사</button>
+      <button type="button" class="btn block mt" data-a="close">닫기</button>`, sheet => {
+      sheet.onclick = async e => {
+        const a = e.target.closest('[data-a]')?.dataset.a;
+        if (a === 'close') closeModal();
+        if (a === 'code') {
+          try {
+            const code = await (await fetch('apps-script/Code.gs', { cache: 'no-store' })).text();
+            await copyText(code.replace("const SECRET_TOKEN = '여기에-나만-아는-비밀키-입력';", `const SECRET_TOKEN = '${Store.settings.sheet.token.replace(/'/g, "\\'")}';`));
+            toast('새 코드를 복사했습니다 (비밀 키도 이미 들어 있어요)');
+          } catch { toast('코드를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요'); }
+        }
+      };
+    });
   },
 
   edit(id, after) {
@@ -369,8 +441,10 @@ const PartnersView = {
           <span class="small" style="flex:1;word-break:break-all" id="pLinkText">${esc(Partners.link(p))}</span>
           <button class="btn sm primary" id="pCopyLink">링크 복사</button>
         </div>
-        <button class="btn block mt" id="pShare">🔗 링크를 카톡·문자로 보내기</button>
-        <button class="btn block mt" id="pReport">📊 실적·입금 내역 카드 (업체에 보내기)</button>
+        <button class="btn block mt" id="pShare">🙋 손님용 예약 링크 보내기</button>
+        <div class="link-group biz mt"><small>📊 업체용 · 업체 사장님만 보는 실적·입금 확인 페이지</small>
+          <button class="btn block" id="pBizLink">📊 실적 확인 링크 보내기</button>
+          <button class="btn sm block mt" id="pReport">🖼 실적 카드 이미지로 보내기</button></div>
         <div class="stats mt">
           <div class="stat"><small>실적 (시공 완료)</small><b>${st.done}건</b><small>소개 ${st.count}건 중</small></div>
           <div class="stat"><small>소개로 올린 매출</small><b>${won(st.sales)}</b></div>
@@ -401,6 +475,7 @@ const PartnersView = {
     $('#pDel', el).onclick = () => this.drop(p);
     $('#pShare', el).onclick = () => this.share(p);
     $('#pReport', el).onclick = () => this.showReportCard(p);
+    $('#pBizLink', el).onclick = () => this.shareReportLink(p);
     $('#pAddWork', el).onclick = () => this.addWork(p, () => this.renderDetail(el, id));
     $('#pCopyLink', el).onclick = async () => { await copyText(Partners.link(p)); toast('링크를 복사했습니다'); };
     const qrCv = this.qrCard(p);
@@ -435,7 +510,6 @@ const PartnersView = {
       else q.refFee = num(t.value);
       Store.upsert('quotes', q);
       this.renderDetail(el, id);
-      if (t.dataset.paid && t.checked) this.showPaidCard(p, [q]);
     };
   },
 

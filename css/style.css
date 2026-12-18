@@ -423,3 +423,12 @@ html, body { overflow-x: hidden; }
 .ref-row .input.money { text-align: right; }
 .qr-box { text-align: center; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
 .qr-box img { width: 100%; max-width: 300px; display: block; margin: 0 auto; }
+
+/* 소개업체 카드: 손님용 / 업체용 링크 구분 */
+.link-group { border-radius: 12px; padding: 8px 10px 10px; }
+.link-group > small { display: block; font-weight: 700; margin-bottom: 6px; }
+.link-group.cust { background: #fff7ef; }
+.link-group.cust > small { color: #c2410c; }
+.link-group.biz { background: #eef4ff; }
+.link-group.biz > small { color: #1d4ed8; }
+.link-group.biz .btn { border-color: #bfd3ff; color: #1d4ed8; }
