@@ -409,11 +409,8 @@ const PartnersView = {
     const qrBlob = () => new Promise(r => qrCv.toBlob(r, 'image/jpeg', 0.95));
     const qrName = `QR_${p.name.replace(/[\\/:*?"<>|\s]+/g, '_')}.jpg`;
     $('#pQrSave', el).onclick = async () => { downloadBlob(await qrBlob(), qrName); toast('QR 이미지를 저장했습니다'); };
-    $('#pQrShare', el).onclick = async () => {
-      const file = new File([await qrBlob()], qrName, { type: 'image/jpeg' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch { /* 취소 */ } }
-      else { downloadBlob(file, qrName); toast('이 기기는 바로 보내기가 안 돼서 이미지로 저장했습니다'); }
-    };
+    if (!DocView.isMobile()) $('#pQrShare', el).textContent = '📋 QR 이미지 복사';
+    $('#pQrShare', el).onclick = () => this.sendImage(qrCv, qrName);
     const ac = $('#pAcct', el);
     if (ac) ac.onclick = () => this.copyAccount(p);
     const payAll = $('#pPayAll', el);
@@ -600,6 +597,26 @@ const PartnersView = {
     return out;
   },
 
+  /* 이미지 보내기: 휴대폰은 공유창(카톡 선택), PC는 윈도우 공유창이 멈추는 일이 많아 클립보드 복사 → PC 카톡에 Ctrl+V */
+  async sendImage(cv, name) {
+    if (!DocView.isMobile()) {
+      try {
+        const png = await new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('png')), 'image/png'));
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+        toast('이미지를 복사했습니다. PC 카톡 채팅방에서 Ctrl+V 하세요');
+      } catch {
+        downloadBlob(await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.95)), name);
+        toast('복사가 안 돼서 사진 파일로 저장했습니다. 카톡에 파일로 보내세요');
+      }
+      return;
+    }
+    const file = new File([await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.95))], name, { type: 'image/jpeg' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); }
+      catch (err) { if (err.name !== 'AbortError') { downloadBlob(file, name); toast('공유가 안 돼서 사진으로 저장했습니다'); } }
+    } else { downloadBlob(file, name); toast('이 기기는 바로 보내기가 안 돼서 사진으로 저장했습니다'); }
+  },
+
   showPaidCard(p, qs) { if (p && qs.length) this.showCard(p, 'paid', qs); },
   showReportCard(p) { if (p) this.showCard(p, 'report', Partners.quotesOf(p.id).filter(q => Partners.earned(q))); },
 
@@ -609,14 +626,16 @@ const PartnersView = {
     const day = (paid ? qs.map(q => q.refPaidDate || '').sort().pop() : '') || ymd();
     const name = `${paid ? '소개비입금' : '소개실적'}_${p.name.replace(/[\\/:*?"<>|\s]+/g, '_')}_${day.replace(/-/g, '')}.jpg`;
     const blob = () => new Promise(r => cv.toBlob(r, 'image/jpeg', 0.95));
+    const mobile = DocView.isMobile();
     openModal(`
       <h2>${paid ? '🧾 입금 확인 카드' : '📊 실적 안내 카드'}</h2>
       <p class="small muted">${esc(p.name)}에 보낼 카드입니다. 카톡은 사진만 보내세요.</p>
       <img src="${cv.toDataURL('image/jpeg', 0.92)}" alt="${paid ? '소개비 입금 확인' : '소개 실적 안내'} 카드" style="width:100%;border:1px solid #eee;border-radius:12px">
       <div class="grid2 mt">
         <button type="button" class="btn" data-a="save">⬇️ 사진 저장</button>
-        <button type="button" class="btn primary" data-a="share">📤 보내기</button>
+        <button type="button" class="btn primary" data-a="share">${mobile ? '📤 카톡으로 보내기' : '📋 이미지 복사'}</button>
       </div>
+      ${mobile ? '' : '<p class="small muted mt">PC에서는 [이미지 복사]를 누른 뒤 PC 카카오톡 채팅방에서 Ctrl+V 하세요.</p>'}
       <div class="grid2 mt">
         <button type="button" class="btn" data-a="copy">📋 문구로 복사</button>
         <button type="button" class="btn" data-a="close">닫기</button>
@@ -626,11 +645,7 @@ const PartnersView = {
         if (a === 'close') closeModal();
         if (a === 'copy') { await copyText(paid ? this.settleText(p, qs) : this.reportText(p)); toast('문구를 복사했습니다'); }
         if (a === 'save') { downloadBlob(await blob(), name); toast('카드를 사진으로 저장했습니다'); }
-        if (a === 'share') {
-          const file = new File([await blob()], name, { type: 'image/jpeg' });
-          if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch { /* 취소 */ } }
-          else { downloadBlob(file, name); toast('이 기기는 바로 보내기가 안 돼서 사진으로 저장했습니다'); }
-        }
+        if (a === 'share') await this.sendImage(cv, name);
       };
     });
   },
