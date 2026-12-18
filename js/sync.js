@@ -84,7 +84,7 @@ const Sync = {
       Store.save(false);
       this.lastError = '';
       if (manual) toast('구글 시트와 동기화했습니다');
-      if (typeof App !== 'undefined' && !$('#modal').innerHTML && !/^#(quote|settings)/.test(location.hash)) App.render();
+      if (typeof App !== 'undefined' && !$('#modal').innerHTML && !/^#(quote|settings)/.test(location.hash)) App.render(true); // 보던 위치 유지
     } catch (e) {
       this.lastError = e.message;
       toast('동기화 실패: ' + e.message);
