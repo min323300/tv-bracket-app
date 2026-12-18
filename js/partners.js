@@ -310,17 +310,16 @@ const PartnersView = {
   /* 업체 사장님용 실적 확인 링크: 한 번 보내면 언제든 실적·입금 내역을 볼 수 있음 */
   async shareReportLink(p) {
     if (!p) return;
-    const link = Partners.reportLink(p);
+    const link = Partners.reportLink(p); // 키는 앱에서 바로 만들어짐 → 기다림 없이 창을 띄움
     if (!link) { toast('먼저 설정에서 구글 시트를 연결해 주세요 (실적은 시트에서 읽어 옵니다)'); return; }
-    if (!(await this.checkScript(p))) return;
     const co = Store.settings.company.name;
     const text = `[${co}] ${p.name} 사장님 전용 소개 실적·소개비 확인 링크입니다.\n소개해 주신 고객의 시공 현황과 입금 내역을 언제든 보실 수 있어요. (다른 분께는 공유하지 마세요)\n${link}`;
-    // 시트에 올리느라 시간이 지나면 브라우저가 자동 복사를 막으므로, 확인 창에서 한 번 더 눌러 복사
     const mobile = DocView.isMobile() && navigator.share;
     openModal(`
       <h2>📊 ${esc(p.name)} 실적 확인 링크</h2>
       <p class="small muted">${esc(p.name)} 사장님께만 보내세요. 한 번 보내면 언제든 실적·입금 내역을 볼 수 있어요.</p>
       <div class="small" style="background:#eef4ff;border-radius:10px;padding:10px;white-space:pre-wrap;word-break:break-all">${esc(text)}</div>
+      <p class="small mt" id="rlState" style="color:#888">⏳ 시트에 링크를 등록하는 중… (복사는 지금 해도 됩니다)</p>
       <div class="grid2 mt">
         <button type="button" class="btn ${mobile ? '' : 'primary'}" data-a="copy">📋 복사</button>
         ${mobile ? '<button type="button" class="btn primary" data-a="share">📤 카톡으로 보내기</button>' : '<button type="button" class="btn" data-a="close">닫기</button>'}
@@ -333,6 +332,10 @@ const PartnersView = {
         if (a === 'share') { try { await navigator.share({ text }); } catch { /* 취소 */ } }
       };
     });
+    // 시트 등록·스크립트 버전 확인은 뒤에서
+    const ok = await this.checkScript(p);
+    const st = $('#rlState');
+    if (ok && st) { st.textContent = '✓ 링크 준비 완료'; st.style.color = '#16a34a'; }
   },
 
   /* 구글 스크립트가 실적 페이지를 지원하는 새 버전인지 확인 (예전 버전이면 업데이트 방법 안내) */
@@ -341,7 +344,6 @@ const PartnersView = {
     try {
       // 새 키를 시트에 먼저 올림. 자동 동기화가 돌고 있으면 끝날 때까지 기다렸다가 한 번 더 올림
       if (typeof Sync !== 'undefined' && Sync.run) {
-        toast('업체 링크를 시트에 올리는 중…');
         for (let i = 0; i < 30 && Sync.busy; i++) await new Promise(r => setTimeout(r, 500));
         await Sync.run(false);
       }
