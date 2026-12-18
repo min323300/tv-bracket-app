@@ -435,3 +435,9 @@ html, body { overflow-x: hidden; }
 
 .p-head { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 2px 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .p-arrow { font-size: 14px; color: #888; padding: 6px; }
+
+/* 새 문의 표시 */
+.tabbar a { position: relative; }
+.tab-badge { position: absolute; top: 4px; left: 50%; margin-left: 6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #ef4444; color: #fff; font: 700 11px/18px sans-serif; font-style: normal; text-align: center; }
+.new-inq { border: 2px solid #fca5a5; background: #fff7f7; }
+.new-dot { color: #dc2626; }

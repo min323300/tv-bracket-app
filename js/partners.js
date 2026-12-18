@@ -173,7 +173,7 @@ const Partners = {
         customer: { name: String(inq.name || ''), phone: fmtPhone(inq.phone), address: String(inq.address || '') },
         tvModel: String(inq.model || ''), sizeId: size ? size.id : '', bookingAmount: 0, total: 0, lines: [],
         calc: { subtotal: 0, discount: 0, net: 0, supply: 0, vat: 0, total: 0, vatMode: 'none', sizeLabel: size ? size.label : '크기 미정', wallName: '' },
-        memo, source: '', inquiry: true, conditions: ''
+        memo, source: '', inquiry: true, unread: true, conditions: ''
       });
       if (inq.ref) q.refCode = this.cleanCode(inq.ref);
       if (p) this.assign(q, p.id);
@@ -215,7 +215,7 @@ const PartnersView = {
           return `<div class="card partner">
             <button type="button" class="p-head" data-ptoggle="${esc(p.id)}" aria-expanded="${open}">
               <span style="flex:1;min-width:0"><b style="font-size:18px">${esc(p.name)}</b> <span class="badge src">${esc(p.type || '기타')}</span>
-                <span class="small muted" style="display:block">시공 ${st.done}건${st.unpaid ? ` · <b style="color:var(--orange-dark,#ea580c)">미정산 ${won(st.unpaid)}</b>` : ''}</span></span>
+                <span class="small muted" style="display:block">${NewInq.list().filter(q => q.partnerId === p.id).length ? `<b class="new-dot">🆕 새 문의 ${NewInq.list().filter(q => q.partnerId === p.id).length}</b> · ` : ''}시공 ${st.done}건${st.unpaid ? ` · <b style="color:var(--orange-dark,#ea580c)">미정산 ${won(st.unpaid)}</b>` : ''}</span></span>
               <span class="p-arrow">${open ? '▲' : '▼'}</span></button>
             <div class="p-body" ${open ? '' : 'hidden'}>
             <div class="small muted mt">코드 ${esc(p.code)}${p.phone ? ' · ' + esc(p.phone) : ''}</div>
