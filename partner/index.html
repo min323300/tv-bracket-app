@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>소개 실적 확인 | 비에스컴퍼니TV설치</title>
+<meta property="og:title" content="소개 실적 · 소개비 확인">
+<meta property="og:description" content="소개해 주신 고객의 시공 현황과 소개비 입금 내역을 확인하세요.">
+<meta property="og:image" content="https://min323300.github.io/tv-bracket-app/card/og.jpg">
+<meta name="theme-color" content="#f97316">
+<link rel="icon" href="../card/logo.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:#222;background:#f6f6f6;line-height:1.5;word-break:keep-all}
+.wrap{max-width:560px;margin:0 auto;padding:0 14px 40px}
+header{background:#fff;border-bottom:3px solid #f97316;padding:16px 14px;display:flex;gap:12px;align-items:center;max-width:560px;margin:0 auto}
+header img{width:48px;height:48px;border-radius:12px}
+header b{font-size:19px;display:block}
+header small{color:#666;font-size:13px}
+h1{font-size:24px;font-weight:800;margin:22px 0 2px}
+.sub{color:#666;font-size:14px;margin-bottom:14px}
+.card{background:#fff;border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,.05)}
+.card h2{font-size:17px;font-weight:800;margin-bottom:10px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#fafafa;border:1px solid #eee;border-radius:12px;padding:10px 12px}
+.stat small{display:block;color:#666;font-size:13px}
+.stat b{font-size:22px}
+.total{display:flex;justify-content:space-between;align-items:center;background:#111;color:#fff;border-radius:12px;padding:14px 16px;margin-top:12px;font-weight:800;font-size:17px}
+.total span:last-child{font-size:22px}
+.pos{color:#16a34a}.due{color:#ea580c}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{background:#fff3e8;text-align:left;font-size:13px;color:#555;padding:8px}
+td{padding:10px 8px;border-bottom:1px solid #f0f0f0;vertical-align:top}
+td.r,th.r{text-align:right;white-space:nowrap}
+.badge{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:1px 8px;white-space:nowrap}
+.b-done{background:#dcfce7;color:#15803d}.b-wait{background:#fff3e8;color:#ea580c}.b-cancel{background:#f1f1f1;color:#888}
+.acct{background:#f4f4f5;border-radius:12px;padding:12px;font-size:15px}
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:52px;border-radius:14px;font:inherit;font-size:17px;font-weight:800;text-decoration:none;border:0;cursor:pointer;margin-top:10px}
+.main{background:#f97316;color:#fff}
+.line{background:#fff;color:#f97316;border:2px solid #f97316}
+.qr{text-align:center}
+.qr img{width:200px;height:200px;image-rendering:pixelated}
+.link{word-break:break-all;font-size:13px;color:#666;background:#fff7ef;border-radius:10px;padding:8px 10px;margin-top:8px}
+.msg{text-align:center;color:#666;padding:60px 10px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;opacity:0;transition:.2s;pointer-events:none}
+.toast.show{opacity:1}
+footer{text-align:center;color:#999;font-size:13px;margin-top:10px}
+footer a{color:#ea580c}
+</style>
+</head>
+<body>
+<header><img src="../card/logo.png" alt=""><div><b id="coName">비에스컴퍼니TV설치</b><small id="coInfo"></small></div></header>
+<main class="wrap">
+  <div class="msg" id="msg">불러오는 중…</div>
+  <div id="view" hidden>
+    <h1 id="pName"></h1>
+    <p class="sub">소개 실적 · 소개비 확인 페이지 <span id="updated"></span></p>
+
+    <section class="card">
+      <h2>📊 실적 요약</h2>
+      <div class="stats">
+        <div class="stat"><small>소개해 주신 고객</small><b id="sCount"></b></div>
+        <div class="stat"><small>시공 완료</small><b id="sDone"></b></div>
+        <div class="stat"><small>입금 완료</small><b class="pos" id="sPaid"></b></div>
+        <div class="stat"><small>입금 예정</small><b class="due" id="sUnpaid"></b></div>
+      </div>
+      <div class="total"><span>소개비 합계</span><span id="sFee"></span></div>
+      <p class="sub" style="margin:8px 0 0">소개비는 시공 완료 1건당 <b id="feeEach"></b>입니다.</p>
+    </section>
+
+    <section class="card">
+      <h2>📋 소개 고객 내역</h2>
+      <table>
+        <thead><tr><th>날짜 · 고객</th><th>상태</th><th class="r">소개비</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="sub" style="margin:8px 0 0">고객 개인정보 보호를 위해 이름은 성만 표시합니다.</p>
+    </section>
+
+    <section class="card" id="acctBox" hidden>
+      <h2>💳 소개비 입금 계좌</h2>
+      <div class="acct" id="acct"></div>
+      <p class="sub" style="margin:6px 0 0">계좌가 바뀌었으면 연락 주세요.</p>
+    </section>
+
+    <section class="card">
+      <h2>🙋 손님에게 보낼 예약 링크</h2>
+      <p class="sub">아래 링크나 QR로 손님이 문의하면 자동으로 우리 업체 소개 고객으로 기록됩니다.</p>
+      <div class="qr"><img id="qr" alt="손님용 예약 QR코드"></div>
+      <div class="link" id="custLink"></div>
+      <button class="btn main" id="shareLink">📤 손님에게 링크 보내기</button>
+      <button class="btn line" id="copyLink">🔗 링크 복사</button>
+    </section>
+
+    <section class="card">
+      <h2>📞 문의</h2>
+      <a class="btn main" id="call" href="#">전화하기</a>
+      <a class="btn line" href="../card/">업체 명함 보기</a>
+    </section>
+    <footer>이 페이지는 <b id="pName2"></b> 전용입니다. 다른 분께 공유하지 마세요.</footer>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+<script src="../vendor/qrcode.js"></script>
+<script src="partner.js"></script>
+</body>
+</html>

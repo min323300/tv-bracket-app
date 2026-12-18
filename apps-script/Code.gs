@@ -45,8 +45,69 @@ const INBOX_HEAD = ['종류', '날짜', '금액', '내용', '분류', '신품/�
 const INBOX_KINDS = ['매출', '경비', '매입', '판매'];
 const CHUNK = 40000; // 셀 하나에 5만 자까지만 들어가므로 나눠서 저장
 
-function doGet() {
-  return json({ ok: true, msg: 'TV 브라켓 앱 연결용 스크립트입니다.' });
+/* GET: 소개업체 실적 확인 페이지(partner/?k=업체키)가 읽어 가는 업체별 실적. 업체마다 추측할 수 없는 키로만 열림 */
+function doGet(e) {
+  const k = String((e && e.parameter && e.parameter.k) || '').replace(/[^A-Za-z0-9]/g, '');
+  if (!k) return json({ ok: true, msg: 'TV 브라켓 앱 연결용 스크립트입니다.' });
+  try {
+    return json(partnerReport(SpreadsheetApp.getActiveSpreadsheet(), k));
+  } catch (err) {
+    return json({ ok: false, error: String(err && err.message || err) });
+  }
+}
+
+function readMeta(ss) {
+  const ms = ss.getSheetByName(META_SHEET);
+  if (!ms || ms.getLastRow() < 1) return {};
+  try { return JSON.parse(ms.getRange(1, 1, ms.getLastRow(), 1).getValues().map(r => r[0]).join('')); } catch (e) { return {}; }
+}
+
+/* 업체에게 보여 줄 내용만 골라서 보냄: 고객 연락처·주소는 빼고 이름은 성만 */
+function partnerReport(ss, key) {
+  if (key.length < 12) return { ok: false, error: 'not_found' };
+  const settings = readMeta(ss).settings || {};
+  const p = (settings.partners || []).filter(x => x.viewKey === key)[0];
+  if (!p) return { ok: false, error: 'not_found' };
+  const sh = ss.getSheetByName(SHEETS.quotes.name);
+  const qs = [];
+  if (sh && sh.getLastRow() > 1) {
+    const col = SHEETS.quotes.head.length + 1;
+    sh.getRange(2, col, sh.getLastRow() - 1, 1).getValues().forEach(r => {
+      if (!r[0]) return;
+      try { const q = JSON.parse(r[0]); if (!q.deleted && q.partnerId === p.id) qs.push(q); } catch (e) { /* 건너뜀 */ }
+    });
+  }
+  const mask = n => {
+    n = String(n || '').trim();
+    if (!n || n.length > 4 || !/^[가-힣]+$/.test(n)) return '고객';
+    return n.charAt(0) + new Array(Math.max(1, n.length - 1) + 1).join('*');
+  };
+  const items = qs.map(q => {
+    const done = q.status === '시공완료';
+    return {
+      date: done ? (q.doneDate || q.visitDate || q.date || '') : (q.visitDate || q.date || ''),
+      name: mask((q.customer || {}).name),
+      size: (q.calc || {}).sizeLabel && q.calc.sizeLabel !== '크기 미정' ? q.calc.sizeLabel : '',
+      status: q.status === '취소' ? '취소' : done ? '시공완료' : (q.visitDate ? '예약' : '접수'),
+      fee: done ? Number(q.refFee) || 0 : 0,
+      paid: done && !!q.refPaid, paidDate: done && q.refPaid ? (q.refPaidDate || '') : ''
+    };
+  }).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const done = items.filter(x => x.status === '시공완료');
+  const co = settings.company || {};
+  return {
+    ok: true,
+    company: { name: co.name || '', phone: co.phone || '', address: co.address || '', bizNo: co.bizNo || '' },
+    partner: { name: p.name, code: p.code, fee: Number(p.fee) || 0, bank: p.bank || '', account: p.account || '', holder: p.holder || '' },
+    summary: {
+      count: items.filter(x => x.status !== '취소').length, done: done.length,
+      fee: done.reduce((a, x) => a + x.fee, 0),
+      paid: done.filter(x => x.paid).reduce((a, x) => a + x.fee, 0),
+      unpaid: done.filter(x => !x.paid).reduce((a, x) => a + x.fee, 0)
+    },
+    items: items,
+    updatedAt: readMeta(ss).pushedAt || ''
+  };
 }
 
 function doPost(e) {
@@ -88,7 +149,7 @@ function push(ss, data) {
     sh.getRange(1, 1, 1, rows[0].length).setFontWeight('bold').setBackground('#fff4ec');
     sh.hideColumns(rows[0].length);
   });
-  const meta = JSON.stringify({ settings: data.settings || null, settingsAt: data.settingsAt || '', seq: data.seq || {} });
+  const meta = JSON.stringify({ settings: data.settings || null, settingsAt: data.settingsAt || '', seq: data.seq || {}, pushedAt: new Date().toISOString() });
   const ms = sheetOf(ss, META_SHEET);
   ms.clearContents();
   const parts = [];
@@ -111,13 +172,8 @@ function pull(ss) {
   });
   out.inquiries = readInquiries(ss);
   out.inbox = readInbox(ss);
-  const ms = ss.getSheetByName(META_SHEET);
-  if (ms && ms.getLastRow() > 0) {
-    try {
-      const meta = JSON.parse(ms.getRange(1, 1, ms.getLastRow(), 1).getValues().map(r => r[0]).join(''));
-      out.settings = meta.settings; out.settingsAt = meta.settingsAt; out.seq = meta.seq;
-    } catch (e) { /* 무시 */ }
-  }
+  const meta = readMeta(ss);
+  if (meta.settings) { out.settings = meta.settings; out.settingsAt = meta.settingsAt; out.seq = meta.seq; }
   return out;
 }
 
