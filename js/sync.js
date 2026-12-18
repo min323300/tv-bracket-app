@@ -64,6 +64,7 @@ const Sync = {
         const keepSheet = d.settings.sheet;
         d.settings = Object.assign(defaultSettings(), remote.settings, { sheet: keepSheet });
         d.meta.settingsAt = remote.settingsAt;
+        fixCompanyName(d);
       }
       // 문의 페이지(소개업체 링크 포함)로 들어온 문의를 고객 목록으로 가져오기
       const newInq = Partners.importInquiries(remote.inquiries);

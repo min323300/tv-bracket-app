@@ -7,6 +7,13 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 헷갈리는 0·O·1·
 
 function normName(s) { return String(s || '').replace(/[\s()㈜·.\-_]|주식회사|\(주\)/g, '').toLowerCase(); }
 
+/* 업체에 보내는 고객 이름: 성만 남기고 가림. 이름 칸에 아파트명 등 긴 글이 들어간 경우는 '고객' */
+function maskName(n) {
+  n = String(n || '').trim();
+  if (!n || n.length > 4 || !/^[가-힣]+$/.test(n)) return '고객';
+  return n[0] + '*'.repeat(Math.max(1, n.length - 1));
+}
+
 const Partners = {
   list() { return Store.settings.partners || []; },
   get(id) { return id ? this.list().find(p => p.id === id) : null; },
@@ -200,7 +207,7 @@ const PartnersView = {
             ${p.account ? `<div class="row small mt" style="background:#f7f7f7;padding:8px 10px;border-radius:10px">
               <span style="flex:1">💳 ${esc([p.bank, p.account].filter(Boolean).join(' '))}${p.holder ? `<br><small class="muted">예금주 ${esc(p.holder)}</small>` : ''}</span>
               <button class="btn sm" data-pacct="${esc(p.id)}">계좌 복사</button></div>` : '<div class="small muted mt">💳 계좌 미등록 · ✏️ 수정에서 은행·계좌·예금주 입력</div>'}
-            <button class="btn sm block mt" data-preport="${esc(p.id)}">📋 실적·입금 내역 복사 (문자 보내기용)</button>
+            <button class="btn sm block mt" data-preport="${esc(p.id)}">📊 실적·입금 내역 카드 (업체에 보내기)</button>
             ${st.unpaid ? `<button class="btn sm primary block mt" data-ppay="${esc(p.id)}">💰 ${won(st.unpaid)} 입금 처리</button>` : ''}
             <div class="grid2 mt">
               <button class="btn sm" data-copy="${esc(p.id)}">🔗 링크 복사</button>
@@ -230,7 +237,7 @@ const PartnersView = {
       const ac = e.target.closest('[data-pacct]')?.dataset.pacct;
       if (ac) this.copyAccount(Partners.get(ac));
       const rp = e.target.closest('[data-preport]')?.dataset.preport;
-      if (rp) this.copyReport(Partners.get(rp));
+      if (rp) this.showReportCard(Partners.get(rp));
       const pp = e.target.closest('[data-ppay]')?.dataset.ppay;
       if (pp) Partners.payAll(Partners.get(pp), () => this.render(el));
       const wk = e.target.closest('[data-pwork]')?.dataset.pwork;
@@ -363,7 +370,7 @@ const PartnersView = {
           <button class="btn sm primary" id="pCopyLink">링크 복사</button>
         </div>
         <button class="btn block mt" id="pShare">🔗 링크를 카톡·문자로 보내기</button>
-        <button class="btn block mt" id="pReport">📋 실적·입금 내역 복사 (문자 보내기용)</button>
+        <button class="btn block mt" id="pReport">📊 실적·입금 내역 카드 (업체에 보내기)</button>
         <div class="stats mt">
           <div class="stat"><small>실적 (시공 완료)</small><b>${st.done}건</b><small>소개 ${st.count}건 중</small></div>
           <div class="stat"><small>소개로 올린 매출</small><b>${won(st.sales)}</b></div>
@@ -393,7 +400,7 @@ const PartnersView = {
     $('#pEdit', el).onclick = () => this.edit(p.id, () => App.render());
     $('#pDel', el).onclick = () => this.drop(p);
     $('#pShare', el).onclick = () => this.share(p);
-    $('#pReport', el).onclick = () => this.copyReport(p);
+    $('#pReport', el).onclick = () => this.showReportCard(p);
     $('#pAddWork', el).onclick = () => this.addWork(p, () => this.renderDetail(el, id));
     $('#pCopyLink', el).onclick = async () => { await copyText(Partners.link(p)); toast('링크를 복사했습니다'); };
     const qrCv = this.qrCard(p);
@@ -525,68 +532,100 @@ const PartnersView = {
     return cv;
   },
 
-  /* 업체에 보내는 소개비 입금 확인 카드 (JPG). 카톡은 이미지 파일만 보내야 해서 문구 없이 파일만 공유 */
-  paidCardCanvas(p, qs) {
-    const co = Store.settings.company;
+  /* 업체에 보내는 카드 이미지 (견적서 카드처럼 머리글·표·합계). mode: 'paid' 입금 확인 / 'report' 실적 안내 */
+  async partnerCanvas(p, mode, qs) {
+    const co = Store.settings.company, st = Partners.stats(p.id);
     const md = d => d ? d.slice(5).replace('-', '/') : '';
-    const sum = qs.reduce((a, q) => a + Partners.fee(q), 0);
-    const date = qs.map(q => q.refPaidDate || '').sort().pop() || ymd();
-    const rows = qs.slice().sort((a, b) => (a.doneDate || a.visitDate || '').localeCompare(b.doneDate || b.visitDate || ''));
-    const W = 720, rowH = 54, top = 330;
-    const H = top + rows.length * rowH + 330;
+    const paid = mode === 'paid';
+    const rows = qs.slice().sort((a, b) => (a.doneDate || a.visitDate || a.date || '').localeCompare(b.doneDate || b.visitDate || b.date || ''));
+    const sum = rows.reduce((a, q) => a + Partners.fee(q), 0);
+    const date = paid ? (rows.map(q => q.refPaidDate || '').sort().pop() || ymd()) : ymd();
+    const acct = [p.bank, p.account, p.holder && `(${p.holder})`].filter(Boolean).join(' ');
+    const W = 720, M = 40, rowH = 52;
+    const H = 370 + 56 + Math.max(rows.length, 1) * rowH + 100 + (paid ? 0 : 100) + (acct ? 80 : 0) + 120;
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const g = cv.getContext('2d');
-    const font = (w, s) => `${w} ${s}px -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif`;
+    const font = (w, sz) => `${w} ${sz}px -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif`;
+    const text = (t, x, y, f, c = '#222', al = 'left') => { g.font = f; g.fillStyle = c; g.textAlign = al; g.fillText(t, x, y); };
+    const line = (y, c = '#e5e7eb', w = 2) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(M, y); g.lineTo(W - M, y); g.stroke(); };
     g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#f97316'; g.fillRect(0, 0, W, 16);
-    g.textAlign = 'center';
-    g.fillStyle = '#16a34a'; g.beginPath(); g.arc(W / 2, 92, 38, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#fff'; g.lineWidth = 8; g.lineCap = 'round'; g.lineJoin = 'round';
-    g.beginPath(); g.moveTo(W / 2 - 17, 93); g.lineTo(W / 2 - 4, 106); g.lineTo(W / 2 + 19, 80); g.stroke();
-    g.fillStyle = '#222'; g.font = font(800, 40); g.fillText('소개비 입금 완료', W / 2, 180);
-    g.fillStyle = '#ea580c'; g.font = font(700, 28); g.fillText(`${p.name} 님`, W / 2, 224);
-    g.fillStyle = '#666'; g.font = font(500, 22); g.fillText(`입금일 ${date.replace(/-/g, '.')}`, W / 2, 262);
-    g.strokeStyle = '#e5e7eb'; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(48, top - 30); g.lineTo(W - 48, top - 30); g.stroke();
-    rows.forEach((q, i) => {
-      const y = top + i * rowH;
-      const nm = q.customer.name ? q.customer.name[0] + '*'.repeat(Math.max(1, q.customer.name.length - 1)) + ' 님' : '고객님';
+    // 머리글: 로고 + 업체명·연락처
+    let tx = M;
+    if (co.logo) {
+      try {
+        const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = co.logo; });
+        g.drawImage(img, M, 30, 72, 72); tx = M + 90;
+      } catch { /* 로고 없이 */ }
+    }
+    text(co.name || '', tx, 62, font(800, 30));
+    text([co.phone, co.address].filter(Boolean).join(' · '), tx, 96, font(500, 20), '#666');
+    line(124, '#f97316', 4);
+    // 제목
+    text(paid ? '소개비 입금 확인' : '소개 실적 안내', W / 2, 190, font(800, 40), '#111', 'center');
+    // 정보
+    const info = [['업체', `${p.name} 님`], [paid ? '입금일' : '기준일', date.replace(/-/g, '.')],
+      ['실적', paid ? `이번 입금 ${rows.length}건` : `소개 ${st.count}건 중 시공 완료 ${st.done}건`]];
+    info.forEach(([k, v], i) => { text(k, M + 4, 248 + i * 36, font(500, 22), '#666'); text(v, M + 120, 248 + i * 36, font(600, 22)); });
+    // 표 머리
+    let y = 362;
+    line(y - 6, '#111', 3);
+    g.fillStyle = '#fff3e8'; g.fillRect(M, y - 4, W - 2 * M, 48);
+    text('시공일 · 고객', M + 14, y + 29, font(700, 21), '#333');
+    if (!paid) text('입금', W - M - 170, y + 29, font(700, 21), '#333', 'center');
+    text('소개비', W - M - 14, y + 29, font(700, 21), '#333', 'right');
+    y += 44;
+    if (!rows.length) { text('시공 완료 건이 없습니다', W / 2, y + 34, font(500, 22), '#888', 'center'); y += rowH; }
+    rows.forEach(q => {
       const size = q.calc?.sizeLabel && q.calc.sizeLabel !== '크기 미정' ? ' · ' + q.calc.sizeLabel : '';
-      g.textAlign = 'left'; g.fillStyle = '#333'; g.font = font(500, 24);
-      g.fillText(`${md(q.doneDate || q.visitDate || q.date)}  ${nm}${size}`, 56, y);
-      g.textAlign = 'right'; g.font = font(700, 24); g.fillText(won(Partners.fee(q)), W - 56, y);
+      text(`${md(q.doneDate || q.visitDate || q.date)}  ${maskName(q.customer.name)} 님${size}`, M + 14, y + 34, font(500, 22), '#333');
+      if (!paid) text(q.refPaid ? `완료 ${md(q.refPaidDate)}` : '예정', W - M - 170, y + 34, font(600, 20), q.refPaid ? '#16a34a' : '#ea580c', 'center');
+      text(won(Partners.fee(q)), W - M - 14, y + 34, font(600, 22), '#222', 'right');
+      y += rowH; line(y, '#eee', 1);
     });
-    let y = top + rows.length * rowH - 14;
-    g.beginPath(); g.moveTo(48, y); g.lineTo(W - 48, y); g.stroke();
-    y += 52;
-    g.textAlign = 'left'; g.fillStyle = '#222'; g.font = font(700, 28); g.fillText(`합계 ${rows.length}건`, 56, y);
-    g.textAlign = 'right'; g.fillStyle = '#ea580c'; g.font = font(800, 36); g.fillText(won(sum), W - 56, y + 2);
-    const acct = [p.bank, p.account, p.holder && `(${p.holder})`].filter(Boolean).join(' ');
-    g.textAlign = 'center';
-    if (acct) { y += 62; g.fillStyle = '#f4f4f5'; g.fillRect(48, y - 34, W - 96, 52); g.fillStyle = '#444'; g.font = font(500, 22); g.fillText(`입금 계좌  ${acct}`, W / 2, y); }
-    y += 74; g.fillStyle = '#333'; g.font = font(600, 26); g.fillText('소개해 주셔서 감사합니다 🙏', W / 2, y);
-    y += 50; g.fillStyle = '#222'; g.font = font(700, 22); g.fillText([co.name, co.phone].filter(Boolean).join(' · '), W / 2, y);
-    return cv;
+    // 합계 (검은 띠)
+    y += 20;
+    g.fillStyle = '#111'; g.beginPath(); g.roundRect ? g.roundRect(M, y, W - 2 * M, 64, 10) : g.rect(M, y, W - 2 * M, 64); g.fill();
+    text(paid ? '입금 금액' : '소개비 합계', M + 20, y + 42, font(800, 26), '#fff');
+    text(won(paid ? sum : st.paid + st.unpaid), W - M - 20, y + 43, font(800, 30), '#fff', 'right');
+    y += 64;
+    if (!paid) {
+      y += 46; text('입금 완료', M + 20, y, font(600, 22), '#333'); text(won(st.paid), W - M - 20, y, font(700, 22), '#16a34a', 'right');
+      y += 40; text('입금 예정', M + 20, y, font(600, 22), '#333'); text(won(st.unpaid), W - M - 20, y, font(700, 22), '#ea580c', 'right');
+    }
+    if (acct) { y += 34; g.fillStyle = '#f4f4f5'; g.fillRect(M, y, W - 2 * M, 52); text(`입금 계좌  ${acct}`, W / 2, y + 34, font(500, 21), '#444', 'center'); y += 52; }
+    y += 60; text('소개해 주셔서 감사합니다 🙏', W / 2, y, font(600, 24), '#333', 'center');
+    // 실제 높이로 자르기
+    const out = document.createElement('canvas'); out.width = W; out.height = y + 44;
+    out.getContext('2d').drawImage(cv, 0, 0);
+    return out;
   },
 
-  showPaidCard(p, qs) {
-    if (!p || !qs.length) return;
-    const cv = this.paidCardCanvas(p, qs);
-    const name = `소개비입금_${p.name.replace(/[\\/:*?"<>|\s]+/g, '_')}_${(qs.map(q => q.refPaidDate || '').sort().pop() || ymd()).replace(/-/g, '')}.jpg`;
+  showPaidCard(p, qs) { if (p && qs.length) this.showCard(p, 'paid', qs); },
+  showReportCard(p) { if (p) this.showCard(p, 'report', Partners.quotesOf(p.id).filter(q => Partners.earned(q))); },
+
+  async showCard(p, mode, qs) {
+    const cv = await this.partnerCanvas(p, mode, qs);
+    const paid = mode === 'paid';
+    const day = (paid ? qs.map(q => q.refPaidDate || '').sort().pop() : '') || ymd();
+    const name = `${paid ? '소개비입금' : '소개실적'}_${p.name.replace(/[\\/:*?"<>|\s]+/g, '_')}_${day.replace(/-/g, '')}.jpg`;
     const blob = () => new Promise(r => cv.toBlob(r, 'image/jpeg', 0.95));
     openModal(`
-      <h2>🧾 입금 확인 카드</h2>
-      <p class="small muted">${esc(p.name)}에 보낼 카드입니다. 카톡은 이미지만 보내세요.</p>
-      <img src="${cv.toDataURL('image/jpeg', 0.92)}" alt="소개비 입금 확인 카드" style="width:100%;border:1px solid #eee;border-radius:12px">
+      <h2>${paid ? '🧾 입금 확인 카드' : '📊 실적 안내 카드'}</h2>
+      <p class="small muted">${esc(p.name)}에 보낼 카드입니다. 카톡은 사진만 보내세요.</p>
+      <img src="${cv.toDataURL('image/jpeg', 0.92)}" alt="${paid ? '소개비 입금 확인' : '소개 실적 안내'} 카드" style="width:100%;border:1px solid #eee;border-radius:12px">
       <div class="grid2 mt">
         <button type="button" class="btn" data-a="save">⬇️ 사진 저장</button>
         <button type="button" class="btn primary" data-a="share">📤 보내기</button>
       </div>
-      <button type="button" class="btn block mt" data-a="close">닫기</button>`, sheet => {
+      <div class="grid2 mt">
+        <button type="button" class="btn" data-a="copy">📋 문구로 복사</button>
+        <button type="button" class="btn" data-a="close">닫기</button>
+      </div>`, sheet => {
       sheet.onclick = async e => {
         const a = e.target.closest('[data-a]')?.dataset.a;
         if (a === 'close') closeModal();
-        if (a === 'save') { downloadBlob(await blob(), name); toast('입금 확인 카드를 저장했습니다'); }
+        if (a === 'copy') { await copyText(paid ? this.settleText(p, qs) : this.reportText(p)); toast('문구를 복사했습니다'); }
+        if (a === 'save') { downloadBlob(await blob(), name); toast('카드를 사진으로 저장했습니다'); }
         if (a === 'share') {
           const file = new File([await blob()], name, { type: 'image/jpeg' });
           if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch { /* 취소 */ } }
@@ -614,7 +653,7 @@ const PartnersView = {
       .sort((a, b) => (a.doneDate || a.visitDate || a.date || '').localeCompare(b.doneDate || b.visitDate || b.date || ''));
     const md = d => d ? d.slice(5).replace('-', '/') : '';
     const lines = done.map(q => {
-      const nm = q.customer.name ? q.customer.name[0] + '*'.repeat(Math.max(1, q.customer.name.length - 1)) + ' 님' : '고객님';
+      const nm = maskName(q.customer.name) + ' 님';
       const size = q.calc?.sizeLabel && q.calc.sizeLabel !== '크기 미정' ? q.calc.sizeLabel + ' ' : '';
       return `· ${md(q.doneDate || q.visitDate || q.date)} ${nm} ${size}설치 완료 — ${won(Partners.fee(q))} ${q.refPaid ? `(입금 완료${q.refPaidDate ? ' ' + md(q.refPaidDate) : ''})` : '(입금 예정)'}`;
     });
@@ -630,7 +669,7 @@ const PartnersView = {
   settleText(p, qs) {
     const co = Store.settings.company.name;
     const lines = qs.map(q => {
-      const nm = q.customer.name ? q.customer.name[0] + '*'.repeat(Math.max(1, q.customer.name.length - 1)) : '고객';
+      const nm = maskName(q.customer.name);
       const d = q.doneDate || q.visitDate || q.date;
       return `· ${d ? d.slice(5).replace('-', '/') : ''} ${nm} 님 ${q.calc?.sizeLabel && q.calc.sizeLabel !== '크기 미정' ? q.calc.sizeLabel + ' ' : ''}설치 완료 — ${won(Partners.fee(q))}`;
     });
