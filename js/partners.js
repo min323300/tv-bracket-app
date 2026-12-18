@@ -177,6 +177,7 @@ const PartnersView = {
               <button class="btn sm" data-pedit="${esc(p.id)}">✏️ 수정</button>
               <button class="btn sm danger" data-pdel="${esc(p.id)}">🗑️ 삭제</button>
             </div>
+            <button class="btn sm primary block mt" data-pwork="${esc(p.id)}">＋ 소개 시공 직접 입력 (설치비·소개비)</button>
           </div>`;
         }).join('') || '<div class="empty">아직 등록한 소개업체가 없습니다.<br>위의 [소개업체 추가]로 이삿짐센터·통신사·입주청소 업체 등을 등록하세요.</div>'}
       </div>
@@ -195,6 +196,8 @@ const PartnersView = {
       if (ed) this.edit(ed, () => this.render(el));
       const dl = e.target.closest('[data-pdel]')?.dataset.pdel;
       if (dl) this.drop(Partners.get(dl), () => this.render(el));
+      const wk = e.target.closest('[data-pwork]')?.dataset.pwork;
+      if (wk) this.addWork(Partners.get(wk), () => this.render(el));
     };
   },
   type: '',
@@ -335,6 +338,7 @@ const PartnersView = {
       </section>
       <section class="card">
         <h2>소개 고객 (${qs.length}건)</h2>
+        <button class="btn primary block" id="pAddWork" style="margin-bottom:10px">＋ 소개 시공 직접 입력 (설치비·소개비)</button>
         <div class="list">${qs.map(q => `
           <div class="item-wrap">${quoteItem(q)}
             <div class="row small ref-row">
@@ -349,6 +353,7 @@ const PartnersView = {
     $('#pEdit', el).onclick = () => this.edit(p.id, () => App.render());
     $('#pDel', el).onclick = () => this.drop(p);
     $('#pShare', el).onclick = () => this.share(p);
+    $('#pAddWork', el).onclick = () => this.addWork(p, () => this.renderDetail(el, id));
     $('#pCopyLink', el).onclick = async () => { await copyText(Partners.link(p)); toast('링크를 복사했습니다'); };
     const qrCv = this.qrCard(p);
     if (qrCv) $('#pQr', el).src = qrCv.toDataURL('image/png');
@@ -381,6 +386,69 @@ const PartnersView = {
       else q.refFee = num(t.value);
       Store.upsert('quotes', q);
       this.renderDetail(el, id);
+    });
+  },
+
+  /* 업체 링크를 거치지 않은 소개 건(전화로 받은 일 등)을 직접 기록: 시공완료 건으로 저장 → 매출·소개비에 반영 */
+  addWork(p, after) {
+    if (!p) return;
+    const s = Store.settings;
+    openModal(`
+      <h2>＋ ${esc(p.name)} 소개 시공 입력</h2>
+      <p class="small muted">저장하면 <b>시공 완료</b> 건으로 매출에 들어가고, 소개비는 이 업체 미정산에 쌓입니다.<br>⚠ 이미 구글 시트 '앱으로가져오기'로 넣은 건은 매출이 두 번 잡히니 다시 입력하지 마세요.</p>
+      <div class="grid2">
+        <label class="field"><span>시공 날짜</span><input class="input" type="date" id="wkDate" value="${ymd()}"></label>
+        <label class="field"><span>상태</span><select class="input" id="wkStatus"><option>시공완료</option><option>예약완료</option></select></label>
+      </div>
+      <label class="field"><span>고객명</span><input class="input" id="wkName" placeholder="이름 (모르면 비워도 됨)"></label>
+      <label class="field"><span>연락처</span><input class="input" type="tel" id="wkPhone" placeholder="010-0000-0000"></label>
+      <label class="field"><span>설치 주소 (아파트명)</span><input class="input" id="wkAddr" placeholder="예) 성북 힐스테이트"></label>
+      <div class="field"><span class="lbl">TV 크기</span>
+        <div class="chips" id="wkSizes">${s.sizes.map(z => `<button type="button" class="chip sm" data-size="${z.id}">${esc(z.label)}</button>`).join('')}</div>
+      </div>
+      <div class="grid2">
+        <label class="field"><span>설치비 (받은 금액)</span><input class="input money" id="wkAmount" placeholder="0"></label>
+        <label class="field"><span>소개비 (업체 수당)</span><input class="input money" id="wkFee" value="${moneyVal(p.fee)}"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="wkPaid"> 소개비 이미 보냄 (정산 완료)</label>
+      <label class="field"><span>메모</span><input class="input" id="wkMemo" placeholder="예) 75인치, 콘크리트 타공"></label>
+      <div class="grid2 mt">
+        <button type="button" class="btn" data-a="close">닫기</button>
+        <button type="button" class="btn primary" data-a="save">✓ 저장</button>
+      </div>`, sheet => {
+      bindMoneyInputs(sheet);
+      let sizeId = '';
+      $('#wkSizes', sheet).onclick = e => {
+        const b = e.target.closest('[data-size]'); if (!b) return;
+        sizeId = sizeId === b.dataset.size ? '' : b.dataset.size;
+        $$('[data-size]', sheet).forEach(x => x.classList.toggle('on', x.dataset.size === sizeId));
+      };
+      sheet.addEventListener('click', e => {
+        const a = e.target.closest('[data-a]')?.dataset.a;
+        if (a === 'close') closeModal();
+        if (a !== 'save') return;
+        const v = id => $(id, sheet).value.trim();
+        const date = v('#wkDate'), amt = num(v('#wkAmount'));
+        if (!date) { toast('날짜를 선택해 주세요'); return; }
+        if (!amt) { toast('설치비를 입력해 주세요'); $('#wkAmount', sheet).focus(); return; }
+        const size = s.sizes.find(z => z.id === sizeId);
+        const q = Object.assign(newQuote(), { status: v('#wkStatus'), conditions: '', booking: true, date });
+        q.customer = { name: v('#wkName'), phone: fmtPhone(v('#wkPhone')), address: v('#wkAddr') };
+        q.visitDate = date; q.memo = v('#wkMemo');
+        q.sizeId = size ? size.id : '';
+        q.bookingAmount = amt; q.total = amt;
+        q.lines = [{ name: `설치 비용${size ? ` (${size.label})` : ''}`, qty: 1, unit: amt, amount: amt }];
+        q.calc = { subtotal: amt, discount: 0, net: amt, supply: amt, vat: 0, total: amt, vatMode: 'none', sizeLabel: size ? size.label : '크기 미정', wallName: '' };
+        if (q.status === '시공완료') q.doneDate = date;
+        Partners.assign(q, p.id);
+        q.refFee = num(v('#wkFee'));
+        if ($('#wkPaid', sheet).checked) { q.refPaid = true; q.refPaidDate = ymd(); }
+        q.no = Store.nextQuoteNo(date);
+        Store.upsert('quotes', q);
+        closeModal();
+        toast(`${p.name} 소개 건을 저장했습니다 (설치비 ${won(amt)} · 소개비 ${won(q.refFee)})`);
+        after && after();
+      });
     });
   },
 
