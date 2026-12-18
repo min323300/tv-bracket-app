@@ -14,22 +14,27 @@
 
   if (!key || !sid) return fail('링크가 올바르지 않습니다.<br>받으신 링크 전체를 다시 눌러 주세요.');
 
+  // 지난번에 본 내용을 바로 보여 주고, 최신 내용은 뒤에서 받아와 바꿈 (구글 스크립트 응답이 몇 초 걸림)
+  const CK = 'bs.partner.' + key;
+  let shown = false;
+  try { const c = JSON.parse(localStorage.getItem(CK) || 'null'); if (c && c.ok) { render(c, true); shown = true; } } catch { /* 무시 */ }
   fetch(`https://script.google.com/macros/s/${sid}/exec?k=${encodeURIComponent(key)}`)
     .then(r => r.json())
     .then(d => {
-      if (!d.ok) return fail(d.error === 'not_found' ? '확인할 수 없는 링크입니다.<br>업체에 새 링크를 요청해 주세요.' : '잠시 후 다시 열어 주세요.');
+      if (!d.ok) { if (!shown) fail(d.error === 'not_found' ? '확인할 수 없는 링크입니다.<br>업체에 새 링크를 요청해 주세요.' : '잠시 후 다시 열어 주세요.'); return; }
+      try { localStorage.setItem(CK, JSON.stringify(d)); } catch { /* 무시 */ }
       render(d);
     })
-    .catch(() => fail('불러오지 못했습니다.<br>인터넷 연결을 확인하고 다시 열어 주세요.'));
+    .catch(() => { if (!shown) fail('불러오지 못했습니다.<br>인터넷 연결을 확인하고 다시 열어 주세요.'); else $('updated').textContent = $('updated').textContent.replace(' (최신 내용 확인 중…)', ''); });
 
-  function render(d) {
+  function render(d, cached) {
     const co = d.company || {}, p = d.partner || {}, s = d.summary || {};
     document.title = `${p.name} 소개 실적 | ${co.name || '비에스컴퍼니TV설치'}`;
     if (co.name) $('coName').textContent = co.name;
     $('coInfo').textContent = [co.phone, co.bizNo && '사업자 ' + co.bizNo].filter(Boolean).join(' · ');
     $('pName').textContent = `${p.name} 님`;
     $('pName2').textContent = p.name;
-    if (d.updatedAt) { const t = new Date(d.updatedAt); if (!isNaN(t)) $('updated').textContent = `· ${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')} 기준`; }
+    if (d.updatedAt) { const t = new Date(d.updatedAt); if (!isNaN(t)) $('updated').textContent = `· ${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')} 기준${cached ? ' (최신 내용 확인 중…)' : ''}`; }
     $('sCount').textContent = `${s.count || 0}건`;
     $('sDone').textContent = `${s.done || 0}건`;
     $('sPaid').textContent = won(s.paid);
