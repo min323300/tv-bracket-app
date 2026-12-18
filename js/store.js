@@ -3,9 +3,18 @@ const STORE_KEY = 'tvb.data.v1';
 const STATUSES = ['상담중', '견적발송', '예약완료', '시공완료', '취소'];
 const EXPENSE_CATS = ['광고비', '출장경비', '자재비', '기타'];
 
+/* 예전 기본 업체명이 남아 있으면 실제 업체명으로 바꿈 (사용자 확정: 비에스컴퍼니TV설치) */
+function fixCompanyName(d) {
+  if (d.settings?.company?.name === '우리동네 TV설치') {
+    d.settings.company.name = '비에스컴퍼니TV설치';
+    d.meta.settingsAt = new Date().toISOString();
+    d.meta.dirty = true;
+  }
+}
+
 function defaultSettings() {
   return {
-    company: { name: '우리동네 TV설치', phone: '010-0000-0000', address: '', bizNo: '', logo: '' },
+    company: { name: '비에스컴퍼니TV설치', phone: '010-0000-0000', address: '', bizNo: '', logo: '' },
     sizes: [
       { id: 's43', label: '43인치 이하', price: 39000 },
       { id: 's55', label: '44~55인치', price: 49000 },
@@ -65,6 +74,7 @@ const Store = {
     d.ledger = Array.isArray(d.ledger) ? d.ledger : [];
     d.expenses = Array.isArray(d.expenses) ? d.expenses : [];
     d.meta = Object.assign(base.meta, d.meta || {});
+    fixCompanyName(d);
     if (d.settings.noDrillPrice === 30000) d.settings.noDrillPrice = 200000; // 예전 임시값 교체
     if (!Array.isArray(d.settings.workers)) d.settings.workers = defaultSettings().workers;
     if (!Array.isArray(d.settings.sources)) d.settings.sources = defaultSettings().sources;
