@@ -34,7 +34,7 @@ function quoteItem(q, opts = {}) {
     <div class="top">${q.unread ? '<span class="badge ub-red">🆕 새 문의</span>' : ''}<span class="badge s-${q.status}">${q.status}</span>
       ${lb ? `<span class="badge ub-${lv}">${lb}</span>` : ''}
       ${q.source ? `<span class="badge src">${esc(q.source)}</span>` : ''}
-      ${q.partnerId ? `<span class="badge src">🤝 ${esc(q.partnerName || '소개')}</span>` : q.refCode ? `<span class="badge src">🤝 코드 ${esc(q.refCode)}</span>` : ''}
+      ${Partners.tag(q)}
       ${q.workStart && !q.workEnd ? '<span class="badge ub-red">시공 중</span>' : ''}
       <b>${esc(q.customer.name || '이름 없음')}</b>
       <span class="amt">${q.booking && !num(q.total) ? '<span class="muted small">금액 미정</span>' : won(q.total)}</span></div>
@@ -88,7 +88,7 @@ const CustomersView = {
     el.innerHTML = `
       <div class="search">
         <div class="row">
-          <input class="input" id="custSearch" type="search" placeholder="이름 · 전화번호 · 주소 검색" value="${esc(this.term)}" style="flex:1.6">
+          <input class="input" id="custSearch" type="search" placeholder="이름 · 전화 · 주소 · 소개업체 검색" value="${esc(this.term)}" style="flex:1.6">
           <select class="input" id="custSrc" style="flex:1">
             <option value="">경로 전체</option>
             ${Store.settings.sources.map(x => `<option ${this.src === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}
@@ -122,6 +122,7 @@ const CustomersView = {
     return (q.customer.name || '').toLowerCase().includes(t)
       || (q.customer.address || '').toLowerCase().includes(t)
       || (q.no || '').includes(t)
+      || Partners.refLabel(q).toLowerCase().includes(t)
       || (digits.length >= 2 && phoneKey(q.customer.phone).includes(digits));
   },
 
@@ -149,6 +150,7 @@ const CustomersView = {
       return `<a class="item" href="#customer/${encodeURIComponent(k)}">
         <div class="top"><b>${esc(latest.customer.name || '이름 없음')}</b>
           <span class="badge s-${latest.status}">${latest.status}</span>
+          ${Partners.tag(list.find(q => Partners.refLabel(q)) || latest)}
           <span class="amt small muted">견적 ${list.length}건</span></div>
         <div class="meta">📞 ${esc(fmtPhone(latest.customer.phone) || '-')}${latest.customer.address ? `<br>📍 ${esc(latest.customer.address)}` : ''}
           ${done.length ? `<br>시공완료 ${done.length}건 · ${won(done.reduce((a, q) => a + num(q.total), 0))}` : ''}</div>
@@ -258,7 +260,7 @@ const ScheduleView = {
       const list = (byDay[ds] || []).slice().sort((x, y) => (pri[Alarm.level(x)] ?? 5) - (pri[Alarm.level(y)] ?? 5));
       html += `<button class="cal-d ${d.getMonth() !== m.getMonth() ? 'other' : ''} ${ds === todayStr ? 'today' : ''} ${ds === this.selected ? 'sel' : ''} ${d.getDay() === 0 ? 'sun' : d.getDay() === 6 ? 'sat' : ''}" data-d="${ds}">
         <span class="n">${d.getDate()}</span>
-        ${list.slice(0, 2).map(q => `<span class="ev u-${Alarm.level(q) || 'blue'}" title="${esc(visitLabel(q))}">${esc(q.customer.name || q.visitTime || (q.customer.address || '').split(' ').slice(-2).join(' ') || '방문')}</span>`).join('')}
+        ${list.slice(0, 2).map(q => `<span class="ev u-${Alarm.level(q) || 'blue'}" title="${esc([visitLabel(q), Partners.refLabel(q) && '소개: ' + Partners.refLabel(q)].filter(Boolean).join(' '))}">${Partners.refLabel(q) ? '🤝' : ''}${esc(q.customer.name || q.visitTime || (q.customer.address || '').split(' ').slice(-2).join(' ') || '방문')}</span>`).join('')}
         ${list.length > 2 ? `<span class="more">+${list.length - 2}</span>` : ''}
       </button>`;
     }

@@ -330,6 +330,7 @@ textarea.input { min-height: 84px; resize: vertical; }
 
 /* ---------- 문의 경로 ---------- */
 .badge.src { background: #f5f3ff; color: #6d28d9; }
+.badge.ref { background: #6d28d9; color: #fff; }
 table.srcs { width: 100%; border-collapse: collapse; font-size: 15px; }
 table.srcs th { text-align: left; color: var(--muted); font-size: 13px; font-weight: 600; padding: 4px 0; }
 table.srcs td { padding: 8px 0; border-top: 1px dashed var(--line); vertical-align: top; }

@@ -77,6 +77,15 @@ const Partners = {
     q.refCode = p.code;
     if (!q.source && p.source) q.source = p.source;
   },
+  /* 관리 화면에 붙이는 소개업체 이름표 (고객에게 보내는 견적서에는 쓰지 않음)
+     등록 업체 → 이름 / 코드만 있으면 → 미등록 코드 / 고객이 직접 적은 업체명 → (고객 입력) */
+  refLabel(q) {
+    if (q.partnerId) return q.partnerName || this.get(q.partnerId)?.name || '소개';
+    if (q.refCode) return `미등록 코드 ${q.refCode}`;
+    const typed = String(q.memo || '').match(/고객이 적은 소개 업체: ([^/]+)/);
+    return typed ? `${typed[1].trim()} (고객 입력)` : '';
+  },
+  tag(q) { const t = this.refLabel(q); return t ? `<span class="badge ref">🤝 소개 · ${esc(t)}</span>` : ''; },
   fee(q) { return q.partnerId ? num(q.refFee) : 0; },
   /* 소개비가 생긴 건 = 소개업체가 있고 시공완료 */
   earned(q) { return !!q.partnerId && q.status === '시공완료'; },

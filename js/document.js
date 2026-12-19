@@ -11,6 +11,7 @@ const DocView = {
         <div class="row wrap">
           <span class="badge s-${q.status}">${q.status}</span>
           <b>${esc(q.no)}</b>
+          ${Partners.tag(q)}
           <span class="spacer"></span>
           <select class="input" id="docStatus" style="max-width:150px;min-height:40px">
             ${STATUSES.map(s => `<option ${q.status === s ? 'selected' : ''}>${s}</option>`).join('')}
