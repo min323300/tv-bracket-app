@@ -55,7 +55,10 @@ h1{font-size:clamp(36px,7vw,68px);line-height:1.08;font-weight:800;letter-spacin
 .rt::before,.rt::after{content:"";position:absolute;bottom:100%;width:4px;height:230%;background:#fff;border-radius:2px}
 .rt::before{left:12%}.rt::after{right:12%}
 .stb.off{transform:translate(70%,-900%);opacity:0}.rt.off{transform:translate(-70%,-900%);opacity:0}
-.wire{position:absolute;inset:0;width:100%;height:100%;transition:opacity .25s}.wire.off{opacity:0}
+.wire{position:absolute;inset:0;width:100%;height:100%}
+/* 아직 정리하지 않은 선은 깜빡임, 정리를 고르면 사라짐 */
+.wire path{animation:blink 1.3s ease-in-out infinite}.wire path.off{animation:none;opacity:0}
+@keyframes blink{0%,45%,100%{opacity:1}72%{opacity:.12}}
 .wire path{fill:none;stroke:var(--ink);stroke-width:1;stroke-linecap:round}
 .calc{display:grid;gap:18px}
 .calc fieldset{border:0}.calc legend{font-weight:700;font-size:16px;margin-bottom:8px}
@@ -79,7 +82,7 @@ h1{font-size:clamp(36px,7vw,68px);line-height:1.08;font-weight:800;letter-spacin
     <p class="as">설치 후 6개월 A/S</p>
   </div>
   <div class="room" id="room" style="--cm:122">
-    <svg class="wire" id="wire" viewBox="0 0 100 82" preserveAspectRatio="none" aria-hidden="true"><path d="M44 40C43 58 34 52 32 70M56 40C58 60 66 54 69 70M50 40C51 56 48 62 50 72"/></svg>
+    <svg class="wire" viewBox="0 0 100 82" preserveAspectRatio="none" aria-hidden="true"><path id="wStb" d="M44 40C43 58 34 52 32 70"/><path id="wRt" d="M56 40C58 60 66 54 69 70"/><path id="wWire" d="M50 40C51 56 48 62 50 72"/></svg>
     <div class="gear stb" id="stb"></div><div class="gear rt" id="rt"></div>
     <div class="console"></div>
     <div class="tv" aria-live="polite"><span id="scrSize">44~55인치</span><strong id="scrPrice">49,000원</strong></div>
@@ -287,7 +290,7 @@ footer{padding:34px 0 40px;font-size:15px;color:var(--sub)}footer .btn{margin-bo
 {
   const SIZES = [['43인치 이하', 39000, 95], ['44~55인치', 49000, 122], ['56~65인치', 59000, 144], ['66~75인치', 79000, 166], ['76~85인치', 99000, 188], ['86인치 이상', 0, 206]];
   const WALLS = [['콘크리트', '추가비 없음', 0], ['석고보드·가벽', '+20,000원', 20000], ['무타공', '200,000원부터', 0]];
-  const OPTS = [['전선 정리', 'wire'], ['셋톱박스 숨김', 'stb'], ['공유기 숨김', 'rt']];
+  const OPTS = [['전선 정리', 'wWire'], ['셋톱박스 숨김', 'wStb', 'stb'], ['공유기 숨김', 'wRt', 'rt']];
   const $ = id => document.getElementById(id), form = $('ask');
   const s = { size: 1, wall: 0, opt: new Set() };
   let autoMemo = '';
@@ -311,7 +314,7 @@ footer{padding:34px 0 40px;font-size:15px;color:var(--sub)}footer .btn{margin-bo
     $('room').style.setProperty('--cm', SIZES[s.size][2]);
     $('scrSize').textContent = SIZES[s.size][0];
     $('scrPrice').textContent = total();
-    OPTS.forEach((o, i) => $(o[1]).classList.toggle('off', s.opt.has(i)));
+    OPTS.forEach((o, i) => o.slice(1).forEach(id => $(id).classList.toggle('off', s.opt.has(i))));
   }
   // 고른 내용을 문의 폼에 옮김 (고객이 직접 쓴 요청사항은 지우지 않음)
   const chip = (name, text) => {
