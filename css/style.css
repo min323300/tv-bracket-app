@@ -406,6 +406,7 @@ html, body { overflow-x: hidden; }
 
 /* ---------- 빠른 예약 등록 · 바로 전화 ---------- */
 .item-actions .call { background: #ecfdf5; border-color: #86efac; color: #15803d; font-weight: 700; }
+.item-actions .done { background: var(--green); border-color: var(--green); color: #fff; min-height: 46px; font-size: 16px; }
 .item-actions .wide { grid-column: 1 / -1; }
 .item-actions.one { grid-template-columns: 1fr; }
 .bk-paste { background: var(--orange-soft); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }

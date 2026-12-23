@@ -53,10 +53,31 @@ function quoteItem(q, opts = {}) {
   return `<div class="item-wrap">${a}
     <div class="item-actions three">
       ${call ? call.replace('btn sm call', 'btn sm call wide') : ''}
+      <button type="button" class="btn sm done wide" data-done="${q.id}">✓ 시공 완료</button>
       <a class="btn sm" href="#doc/${q.id}">📄 견적서</a>
       ${edit}
       <button type="button" class="btn sm danger" data-cancel="${q.id}">✕ 예약 취소</button>
     </div></div>`;
+}
+
+/* 시공 완료: 확인 후 상태를 '시공완료'로 → 매출에 반영 (매출 날짜는 방문 날짜) */
+async function completeBooking(id, after) {
+  const q = Store.get('quotes', id);
+  if (!q) return;
+  const amt = num(q.total) ? `금액 ${won(q.total)}이 매출로 잡힙니다.` : '⚠ 금액이 아직 0원입니다. 금액은 ✏️ 수정에서 먼저 넣어 주세요.';
+  if (!(await confirmBox(`${q.customer.name || '고객'} 님 시공을 완료할까요?\n${amt}`))) return;
+  setStatus(q, '시공완료');
+  toast(`시공 완료 · ${won(q.total)}`);
+  after && after();
+  Photos.count(q.id).then(c => { if (c < PHOTO_MIN) toast(`시공 완료했습니다. 견적서 화면에서 시공 사진을 ${PHOTO_MIN}장 이상 찍어 주세요 (현재 ${c}장)`); }).catch(() => {});
+}
+
+/* 상태 변경 + 시공완료일 정리 */
+function setStatus(q, status) {
+  q.status = status;
+  if (status === '시공완료') q.doneDate = q.doneDate || q.visitDate || ymd();
+  else delete q.doneDate;
+  Store.upsert('quotes', q);
 }
 
 /* 예약 취소: 확인 후 상태를 '취소'로 → 달력·알람에서 빠짐 */
@@ -64,9 +85,7 @@ async function cancelBooking(id, after) {
   const q = Store.get('quotes', id);
   if (!q) return;
   if (!(await confirmBox(`${q.customer.name || '고객'} 님 ${q.visitDate ? fmtDate(q.visitDate) + ' ' + (q.visitTime || '') : ''} 예약을 취소할까요?\n(견적은 '취소' 상태로 남고, 필요하면 견적서 화면에서 상태를 다시 바꿀 수 있습니다)`))) return;
-  q.status = '취소';
-  delete q.doneDate;
-  Store.upsert('quotes', q);
+  setStatus(q, '취소');
   toast('예약을 취소했습니다');
   after && after();
 }
@@ -74,6 +93,8 @@ function bindCancel(root, after) {
   root.addEventListener('click', e => {
     const id = e.target.closest('[data-cancel]')?.dataset.cancel;
     if (id) { e.preventDefault(); cancelBooking(id, after); return; }
+    const did = e.target.closest('[data-done]')?.dataset.done;
+    if (did) { e.preventDefault(); completeBooking(did, after); return; }
     const bid = e.target.closest('[data-bedit]')?.dataset.bedit;
     if (bid) { e.preventDefault(); Booking.open('', bid, after); }
   });
