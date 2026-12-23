@@ -47,10 +47,7 @@ const DocView = {
     Photos.renderSection($('#photoBox'), q);
 
     $('#docStatus').onchange = e => {
-      q.status = e.target.value;
-      if (q.status === '시공완료' && !q.doneDate) q.doneDate = q.visitDate || ymd();
-      if (q.status !== '시공완료') delete q.doneDate;
-      Store.upsert('quotes', q);
+      setStatus(q, e.target.value);
       toast(`상태: ${q.status}`);
       this.render(el, id);
       if (q.status === '시공완료') {

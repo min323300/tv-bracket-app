@@ -1,5 +1,5 @@
 /* 앱 시작 · 화면 이동 · 홈 화면 */
-const APP_VERSION = '1.9.6';
+const APP_VERSION = '1.9.7';
 
 const App = {
   installEvt: null,
