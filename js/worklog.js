@@ -20,13 +20,29 @@ const WorkLog = {
 
   timeOnly(v) { return v ? v.slice(11, 16) : '--:--'; },
 
+  badgeHtml(q) {
+    const min = this.minutes(q);
+    if (q.workStart && !q.workEnd) return '<span class="badge ub-red">시공 중</span>';
+    return min != null ? `<span class="badge s-시공완료">소요 ${this.fmt(min)}</span>` : '';
+  },
+
+  /* 직접 입력 중에는 입력칸을 건드리지 않고 소요 시간·버튼 표시만 바꿈 (다시 그리면 달력 창이 닫힘) */
+  refreshTimes(box, q) {
+    $('#wkBadge', box).innerHTML = this.badgeHtml(q);
+    const st = $('#wkStart', box), en = $('#wkEnd', box);
+    $('small', st).textContent = this.timeOnly(q.workStart);
+    $('small', en).textContent = this.timeOnly(q.workEnd);
+    st.classList.toggle('primary', !q.workStart);
+    en.classList.toggle('primary', !!q.workStart && !q.workEnd);
+    en.disabled = !q.workStart;
+  },
+
   renderSection(box, q, onDone) {
     const s = Store.settings;
-    const min = this.minutes(q);
     const running = q.workStart && !q.workEnd;
     box.innerHTML = `
       <div class="row"><h2 style="margin:0">⏱️ 시공 시간</h2><span class="spacer"></span>
-        ${running ? '<span class="badge ub-red">시공 중</span>' : min != null ? `<span class="badge s-시공완료">소요 ${this.fmt(min)}</span>` : ''}</div>
+        <span id="wkBadge">${this.badgeHtml(q)}</span></div>
       <label class="field mt"><span>시공자</span></label>
       <div class="chips" id="wkChips">
         ${s.workers.map(w => `<button type="button" class="chip ${q.worker === w ? 'on' : ''}" data-wk="${esc(w)}" style="min-height:46px"><b>${esc(w)}</b></button>`).join('')}
@@ -67,8 +83,12 @@ const WorkLog = {
       }
     };
     box.onchange = e => {
-      if (e.target.id === 'wkS') { q.workStart = e.target.value; save(); }
-      if (e.target.id === 'wkE') { q.workEnd = e.target.value; save(); }
+      if (e.target.id === 'wkS' || e.target.id === 'wkE') {
+        if (e.target.validity.badInput) return; // 날짜·시간을 아직 일부만 채운 상태
+        q[e.target.id === 'wkS' ? 'workStart' : 'workEnd'] = e.target.value;
+        Store.upsert('quotes', q);
+        this.refreshTimes(box, q);
+      }
       if (e.target.id === 'wkPay') { q.subPay = num(e.target.value); Store.upsert('quotes', q); toast('하청 지급액 저장'); }
     };
   },
