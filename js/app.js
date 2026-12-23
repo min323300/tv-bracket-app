@@ -37,6 +37,21 @@ const App = {
     NewInq.badge();
   },
 
+  /* 입력칸을 쓰는 중이면 입력이 끝날 때까지 기다렸다가 다시 그림 (달력·키보드가 닫히지 않게) */
+  renderWhenIdle() {
+    clearTimeout(this.idleTimer);
+    const a = document.activeElement;
+    if (!a || !a.matches('input, select, textarea')) { this.render(true); return; }
+    const hash = location.hash;
+    a.addEventListener('blur', () => {
+      // 칸을 벗어나며 누른 버튼이 먼저 처리되도록 잠깐 기다림
+      clearTimeout(this.idleTimer);
+      this.idleTimer = setTimeout(() => {
+        if (location.hash === hash && !$('#modal').innerHTML) this.renderWhenIdle();
+      }, 500);
+    }, { once: true });
+  },
+
   /* 연결 링크로 들어오면 구글 시트 연결 정보를 이 기기에 저장하고 바로 동기화 */
   async connect(code) {
     try {
