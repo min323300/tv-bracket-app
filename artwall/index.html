@@ -425,6 +425,13 @@ $('cre').onclick=()=>{crop=null;cutout()};
  c.onpointermove=e=>{if(!a)return;const p=pos(e);R.hidden=false;Object.assign(R.style,{left:Math.min(a[0],p[0])+'px',top:Math.min(a[1],p[1])+'px',width:Math.abs(a[0]-p[0])+'px',height:Math.abs(a[1]-p[1])+'px'})};
  c.onpointerup=e=>{if(!a)return;const p=pos(e),q=a;a=null;R.hidden=true;if(Math.abs(p[0]-q[0])<20||Math.abs(p[1]-q[1])<12)return;const m=px(Math.min(p[0],q[0]),Math.min(p[1],q[1]),p[2]),n=px(Math.max(p[0],q[0]),Math.max(p[1],q[1]),p[2]);const old=crop;crop=[...m,...n];cutout();if(!cutc){crop=old;cutout();$('pe').textContent='묶은 곳에 제품이 없습니다. 다시 묶어 주세요.'}};
  c.onpointercancel=()=>{a=null;R.hidden=true}}
+// 배경을 지운 뒤 남은 티끌을 없애고 제품 크기에 딱 맞게 자르기 (남으면 실제 크기보다 작게 보임)
+function tidy(I){const {data:d,width:w,height:h}=I,n=w*h,id=new Int32Array(n),q=new Int32Array(n);let k=0;
+  for(let s=0;s<n;s++){if(id[s]||d[s*4+3]<24)continue;k++;let a=0,z=0,mx=0;q[z++]=s;id[s]=k;
+    while(a<z){const i=q[a++],x=i%w;mx=Math.max(mx,d[i*4+3]);for(let dy=-1;dy<2;dy++)for(let dx=-1;dx<2;dx++){const j=i+dy*w+dx;if(x+dx<0||x+dx>=w||j<0||j>=n||id[j]||d[j*4+3]<24)continue;id[j]=k;q[z++]=j}}
+    if(z<Math.max(12,n*.00012)||mx<150)for(let i=0;i<z;i++)d[q[i]*4+3]=0}
+  let x0=w,y0=h,x1=-1,y1=-1;for(let y=0,i=3;y<h;y++)for(let x=0;x<w;x++,i+=4)if(d[i]>90){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+  return[x0,y0,x1,y1]}
 function cutout(){
   const w=raw.width,h=raw.height,I=raw.getContext('2d').getImageData(0,0,w,h),d=I.data,n=w*h;
   if($('rm').checked){
@@ -437,12 +444,12 @@ function cutout(){
       while(a<z){const i=q[a++],x=i%w;if(x)add(i-1);if(x<w-1)add(i+1);if(i>=w)add(i-w);if(i<n-w)add(i+w)}}
     for(let i=0;i<n;i++){if(out&&!out[i])continue;const a=Math.max(0,Math.min(1,(D[i]-lo)/(hi-lo)));if(a<1){for(let c=0;c<3;c++)d[i*4+c]=(d[i*4+c]-(1-a)*B[i*3+c])/Math.max(a,.1);d[i*4+3]*=a}}}
   if(crop)for(let y=0,i=3;y<h;y++)for(let x=0;x<w;x++,i+=4)if(x<crop[0]||y<crop[1]||x>crop[2]||y>crop[3])d[i]=0;
-  let x0=w,y0=h,x1=-1,y1=-1;for(let y=0,i=3;y<h;y++)for(let x=0;x<w;x++,i+=4)if(d[i]>50){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+  const [x0,y0,x1,y1]=tidy(I);
   const c=$('cut');if(x1-x0<4||y1-y0<4){cutc=null;c.getContext('2d').clearRect(0,0,c.width,c.height);$('pe').textContent='모두 지워졌습니다. 지우는 정도를 낮춰 주세요.';return}
   $('pe').textContent='';const t=document.createElement('canvas');t.width=w;t.height=h;t.getContext('2d').putImageData(I,0,0);
   c.width=x1-x0+1;c.height=y1-y0+1;c.getContext('2d').drawImage(t,-x0,-y0);cutc=c;off=[x0,y0]}
 const drop=id=>{if(tex[id]){gl.deleteTexture(tex[id].a);gl.deleteTexture(tex[id].s);delete tex[id]}};
-async function saveP(){const f=p=>({id:p.id,name:p.name,w:p.w,sizes:p.sizes||null,spot:p.spot,...(p.mine||p.nsrc?{src:p.src}:{})});
+async function saveP(){const f=p=>({id:p.id,name:p.name,w:p.w,sizes:p.sizes||null,spot:p.spot,tidy:p.tidy,...(p.mine||p.nsrc?{src:p.src}:{})});
   const ok=await put('products',JSON.stringify({v:2,show,gone,mine:products.filter(p=>p.mine).map(f),edit:Object.fromEntries(products.filter(p=>!p.mine).map(p=>[p.id,f(p)]))}));if(!ok)say('이 브라우저에는 저장되지 않아 창을 닫으면 사라집니다.')}
 $('pok').onclick=async()=>{const name=$('pn').value.trim(),v=[...new Set($('pw').value.split(/[^0-9.]+/).filter(Boolean).map(x=>Math.round(parseFloat(x)*10)))].sort((a,b)=>b-a);
   if(!ed&&!cutc)return $('pe').textContent='제품 사진을 골라 주세요.';if(!name)return $('pe').textContent='제품 이름을 적어 주세요.';if(!v.length||v.some(w=>!(w>=30&&w<=4000)))return $('pe').textContent='판매 크기를 3~400cm 사이 숫자로 적어 주세요. 여러 개면 쉼표로 나눕니다.';
@@ -460,7 +467,10 @@ function drawC(){const L=$('cl');L.textContent='';for(const p of products){const
 $('cadd').onclick=()=>{$('cd').close();openP(null,true)};
 $('cback').onclick=async()=>{for(const p of window.BS_PRODUCTS.filter(p=>gone.includes(p.id))){const q={...p};await reg(q);products.push(q)}gone=[];saveP();drawC()};
 $('cx').onclick=()=>$('cd').close();$('cok').onclick=()=>{if(!pick.length)return $('ce').textContent='제품을 하나 이상 골라 주세요.';show=[...pick];$('cd').close();change(fill);list();saveP();say('고객에게 보여줄 제품을 바꿨습니다.')};
-async function reg(p){p.img=await load(p.src);p.ratio=p.img.naturalHeight/p.img.naturalWidth;prods[p.id]=p}
+async function reg(p){p.img=await load(p.src);
+  if(p.mine&&!p.tidy){p.tidy=1;const c=shrink(p.img,1000),g=c.getContext('2d'),I=g.getImageData(0,0,c.width,c.height),[a,b,e,f]=tidy(I);
+    if(e-a>4&&f-b>4&&(e-a+1<c.width-2||f-b+1<c.height-2)){g.putImageData(I,0,0);const o=document.createElement('canvas');o.width=e-a+1;o.height=f-b+1;o.getContext('2d').drawImage(c,-a,-b);p.src=o.toDataURL('image/png');p.img=await load(p.src)}}
+  p.ratio=p.img.naturalHeight/p.img.naturalWidth;prods[p.id]=p}
 
 /* ---------- 시작 ---------- */
 cv.addEventListener('webglcontextlost',e=>e.preventDefault());cv.addEventListener('webglcontextrestored',()=>{initGL();draw()});
