@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>송금 안내 · 비에스컴퍼니TV설치</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#f97316">
+<link rel="icon" href="../card/logo.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:#222;background:#f6f6f6;line-height:1.5;word-break:keep-all}
+.wrap{max-width:520px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:24px;font-weight:800}
+.sub{color:#666;font-size:16px;margin-bottom:18px}
+.box{background:#fff;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.08);padding:22px 18px;text-align:center;margin-bottom:18px}
+.bank{font-size:19px;font-weight:700}
+.no{font-size:clamp(23px,7.6vw,34px);font-weight:800;white-space:nowrap;-webkit-user-select:all;user-select:all;margin:2px 0 6px}
+.owner{font-size:18px}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:60px;border-radius:14px;font:inherit;font-size:19px;font-weight:800;text-decoration:none;border:0;cursor:pointer;margin-bottom:10px}
+.main{background:#f97316;color:#fff}
+.line{background:#fff;color:#333;border:1.5px solid #ccc}
+.tip{background:#fff7ef;color:#9a3412;border-radius:12px;padding:12px 14px;font-size:16px;margin-bottom:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>송금 안내</h1>
+  <p class="sub">비에스컴퍼니TV설치</p>
+
+  <div id="pay" hidden>
+    <div class="box">
+      <p class="bank" id="bank"></p>
+      <p class="no" id="no"></p>
+      <p class="owner">예금주 <b id="owner"></b></p>
+    </div>
+    <button class="btn main" id="copy" type="button">계좌번호 복사</button>
+    <p class="tip" id="tip" role="status">계좌번호를 복사한 뒤, 쓰시는 은행 앱을 열어 붙여넣으세요.</p>
+    <a class="btn line" id="toss">토스로 보내기</a>
+    <p class="tip" id="tossTip" role="status" hidden>토스 앱이 없으면 열리지 않아요. 위의 <b>계좌번호 복사</b>를 눌러 쓰시는 은행 앱에서 보내 주세요.</p>
+  </div>
+
+  <p class="tip" id="err" role="alert" hidden></p>
+  <noscript><p class="tip">QR 아래에 적힌 계좌번호로 보내 주세요.</p></noscript>
+</div>
+<script>
+(function () {
+  // 계좌 정보는 암호화된 상태로만 저장합니다. 푸는 열쇠는 QR 주소의 # 뒤에만 있고 서버로 전송되지 않습니다.
+  var DATA = 'JeDqQhQHqVksbPPN2LH-k5MPj_jl2ieBAi_NxB1KLlWD4wxsnGoNHQ0u3ppFVmYsKPcY5vXPQDJ1FMGrSkacfnoS7N1rAv5DPmYSiRjez3bPvi_2F4chEno';
+  var $ = function (id) { return document.getElementById(id); };
+  var bytes = function (s) {
+    return Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), function (c) { return c.charCodeAt(0); });
+  };
+
+  function load() {
+    $('pay').hidden = true;
+    $('err').hidden = true;
+    return Promise.resolve().then(function () {
+      return crypto.subtle.importKey('raw', bytes(location.hash.slice(1)), 'AES-GCM', false, ['decrypt']);
+    }).then(function (key) {
+      var d = bytes(DATA);
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(0, 12) }, key, d.slice(12));
+    }).then(function (buf) {
+      show(JSON.parse(new TextDecoder().decode(buf)));
+    }).catch(function () {
+      $('err').textContent = 'QR을 다시 찍어 주세요. 계속 안 되면 QR 아래에 적힌 계좌번호로 보내 주세요.';
+      $('err').hidden = false;
+    });
+  }
+
+  function show(a) {
+    var digits = a.no.replace(/\D/g, '');
+    $('bank').textContent = a.bank;
+    $('no').textContent = a.no;
+    $('owner').textContent = a.owner;
+    $('toss').href = 'supertoss://send?bank=' + encodeURIComponent(a.bank) + '&accountNo=' + digits + '&origin=qr';
+    $('copy').onclick = function () {
+      copy(digits).then(function () {
+        $('copy').textContent = '✓ 복사했어요';
+        $('tip').textContent = '이제 쓰시는 은행 앱을 열어 계좌번호 칸에 붙여넣으세요.';
+        setTimeout(function () { $('copy').textContent = '계좌번호 복사'; }, 2500);
+      }, function () {
+        $('tip').textContent = '자동 복사가 안 돼요. 위 계좌번호를 길게 눌러 복사해 주세요.';
+      });
+    };
+    $('toss').onclick = function () {
+      setTimeout(function () { if (!document.hidden) $('tossTip').hidden = false; }, 1500);
+    };
+    $('pay').hidden = false;
+  }
+
+  function copy(text) {
+    var old = function () {
+      // 카카오톡 등 앱 안의 브라우저에서 클립보드 기능이 막혀 있을 때
+      var t = document.createElement('textarea');
+      t.value = text; t.readOnly = true; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length);
+      var ok = document.execCommand('copy'); t.remove();
+      if (!ok) throw new Error('copy');
+    };
+    if (!navigator.clipboard) return Promise.resolve().then(old);
+    return navigator.clipboard.writeText(text).catch(old);
+  }
+
+  window.addEventListener('hashchange', load);
+  load();
+})();
+</script>
+</body>
+</html>
