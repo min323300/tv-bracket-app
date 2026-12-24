@@ -70,6 +70,9 @@ h1{font-size:18px;line-height:1.15;margin:0;flex:1;font-weight:700;word-break:ke
 .row{display:flex;gap:8px;padding:8px 12px;overflow-x:auto;scrollbar-width:none;align-items:center}
 .row::-webkit-scrollbar{display:none}.row>*{flex:none}
 #bar .hot{margin-left:auto}
+#inw{display:flex;align-items:center;gap:8px;background:var(--soft);padding-right:12px}#info{flex:1}#tipb{flex:none;border-color:#d93f16;color:var(--hotink);padding:0 11px}#tipb.ok{border-color:var(--line);color:var(--sub)}
+#tiph b{flex:1 1 auto;font-size:17px}#tips p{margin:0;padding:6px 14px 14px;font-size:14px;color:var(--sub);word-break:keep-all}
+#tipl{display:grid;gap:8px;padding:0 12px 6px}#tipl>div{display:flex;gap:10px;align-items:center;background:var(--soft);border-radius:8px;padding:10px 12px}#tipl div div{flex:1;word-break:keep-all;font-size:15px;color:var(--sub)}#tipl b{display:block;font-size:16px;color:var(--ink)}#tipl button{flex:none}
 #info{min-height:64px;padding:8px 12px;background:var(--soft)}
 #info b{font-size:16px}#info p{margin:0;font-size:15px;color:var(--sub);word-break:keep-all}
 #sel{background:var(--soft);padding-top:0}
@@ -111,11 +114,16 @@ select,.f input[type=text],.f input[type=number]{min-height:44px;border:1px soli
       <button id="undo" aria-label="되돌리기">↶</button><button id="redo" aria-label="다시 하기">↷</button>
       <button id="before">전 보기</button><button id="tvb">TV 맞추기</button><button id="save" class="hot">저장</button>
     </div>
-    <div id="info"></div>
+    <div id="inw"><div id="info"></div><button id="tipb">예쁘게 팁</button></div>
     <div class="row" id="sel"><span id="szs"></span>
       <button data-a="minus" aria-label="작게">−</button><button data-a="plus" aria-label="크게">＋</button><button data-a="real">실제 크기</button><button data-a="mid">가운데</button><button data-a="turn">90° 회전</button><button data-a="dark">어둡게</button><button data-a="light">밝게</button><button data-a="copy">복제</button><button data-a="edit">제품 정보</button><button data-a="del">빼기</button>
     </div>
     <div class="row" id="tabs"><button id="cin" class="hot">고객에게 보여주기</button><button data-k="0">A안</button><button data-k="1">B안</button><button data-k="2">C안</button><button data-k="3">고객 선택</button><button id="cmp">한눈에 비교</button><button id="clr">이 안 비우기</button></div><div class="row" id="items"></div>
+  </div>
+  <div id="tips" hidden>
+    <div class="row" id="tiph"><b>예쁘게 팁</b><button id="tipall" class="hot">모두 고치기</button><button id="tipu">되돌리기</button><button id="tipx">닫기</button></div>
+    <div id="tipl"></div>
+    <p>촬영 팁: 바닥 공구와 TV 위 물건을 치우고, TV 정면에서 찍으면 훨씬 깔끔해 보입니다.</p>
   </div>
   <div id="cust" hidden>
     <p><b>마음에 드는 장식을 눌러 보세요.</b> 2개까지 함께 놓을 수 있습니다.</p>
@@ -171,7 +179,7 @@ dialog::backdrop{background:#000a}
 const $=i=>document.getElementById(i), NS='http://www.w3.org/2000/svg';
 const cv=$('gl'), stage=$('stage'), fit=$('fit'), ov=$('ov');
 const INCH=[32,40,43,50,55,60,65,70,75,77,83,85,86,98,100];
-const DEF=['orbit','wave','clock'], NMS=['A안','B안','C안','고객 선택'];let cust=false,gone=[],custPrev=0;let show=[...DEF];
+const DEF=['orbit','wave','clock'], NMS=['A안','B안','C안','고객 선택'];let tipMode=false,cust=false,gone=[],custPrev=0;let show=[...DEF];
 let products=[], photo=null, sample=true, S={q:null,inch:65,items:[]}, H=null, Hi=null, cy=-1e9, sel=null, tvMode=false, beforeOn=false, guide=false;
 let past=[], future=[], prods={};
 
@@ -290,7 +298,7 @@ function place(p,spot,base=S.items){ // 천장 아래, 사진 안에서 TV·다�
   t.w=p.w;t.x=t.y=0;say('빈 벽이 좁아 TV 위에 겹쳐 놓았습니다. 손가락으로 옮겨 주세요.');return t}
 const cm=v=>String(Math.round(v/10));
 function ui(){
-  $('undo').disabled=!past.length;$('redo').disabled=!future.length;$('tvp').hidden=!tvMode;$('up1').hidden=!sample||tvMode;$('work').hidden=tvMode||cust;$('cust').hidden=!cust||tvMode;document.querySelector('header').hidden=cust;if(cust){for(const q of $('cc').children)q.setAttribute('aria-pressed',S.items.some(t=>t.p===q.dataset.p));$('cdone').disabled=!S.items.length}
+  $('undo').disabled=!past.length;$('redo').disabled=!future.length;$('tvp').hidden=!tvMode;$('up1').hidden=!sample||tvMode;$('work').hidden=tvMode||cust||tipMode;$('tips').hidden=!tipMode||tvMode||cust;showTips();$('cust').hidden=!cust||tvMode;document.querySelector('header').hidden=cust;if(cust){for(const q of $('cc').children)q.setAttribute('aria-pressed',S.items.some(t=>t.p===q.dataset.p));$('cdone').disabled=!S.items.length}
   sync();const t=cur(),I=$('info');for(const q of $('tabs').querySelectorAll('[data-k]'))q.setAttribute('aria-pressed',+q.dataset.k===S.k);$('clr').disabled=!S.items.length;I.textContent='';$('szs').textContent='';if(t&&prods[t.p].sizes)for(const [n,w] of prods[t.p].sizes){const q=document.createElement('button');q.dataset.w=w;q.textContent=`${n} ${w/10}cm`.trim();q.setAttribute('aria-pressed',Math.abs(t.w-w)<5);$('szs').append(q)}
   for(const q of $('sel').querySelectorAll('[data-a]'))q.disabled=!t;for(const a of ['minus','plus','real'])$('sel').querySelector(`[data-a=${a}]`).hidden=!!(t&&prods[t.p].sizes);
   const b=document.createElement('b'),p=document.createElement('p');
@@ -317,8 +325,59 @@ $('sel').onclick=e=>{const a=e.target.dataset.a,t=cur();if(t&&e.target.dataset.w
 const endBefore=()=>{if(beforeOn)$('before').click()};
 $('panel').addEventListener('click',e=>{if(e.target.closest('#tabs,#items,#sel,#undo,#redo'))endBefore()},true);
 
+/* ---------- 예쁘게 보이는 팁 (정해진 기준으로 배치를 살펴봄) ---------- */
+const has=n=>{const c=n.charCodeAt(n.length-1);return c>=0xAC00&&c<=0xD7A3&&(c-0xAC00)%28>0}, eul=n=>n+(has(n)?'을':'를'), iga=n=>n+(has(n)?'이':'가');
+function fits(t,rest=S.items.filter(o=>o!==t)){const {w,h}=tv(),b=box(t),hit=(o,m)=>b[2]+m>o[0]&&b[0]-m<o[2]&&b[3]+m>o[1]&&b[1]-m<o[3];
+  return !(b[1]<cy+20||hit([-w/2,-h/2,w/2,h/2],20)||rest.some(o=>hit(box(o),20)))&&corners(t).every(q=>{const v=ap(H,...q);return v[2]>0&&v[0]>0&&v[1]>0&&v[0]<photo.width&&v[1]<photo.height})}
+const attempt=(t,o)=>fits({...t,...o},S.items.filter(q=>q!==t))?()=>Object.assign(t,o):null;
+function rowFix(){ // 두 제품을 TV 위에 같은 높이로 나란히, 묶음은 가운데로
+  const {w,h}=tv(),I=[...S.items].sort((a,b)=>a.x-b.x);if(I.length!==2)return null;const W=I.map(t=>{const b=box(t);return[b[2]-b[0],b[3]-b[1]]}),mh=Math.max(W[0][1],W[1][1]),room=cy>-1e8?-h/2-cy:1e9,g=Math.max(60,Math.min(150,(room-mh)/2)),y=-h/2-g-mh/2;
+  for(const sp of [120,80]){const T=W[0][0]+W[1][0]+sp;if(T>w*1.12)continue;const X=[-T/2+W[0][0]/2,T/2-W[1][0]/2];if(I.every((t,i)=>fits({...t,x:X[i],y},[])))return()=>I.forEach((t,i)=>{t.x=X[i];t.y=y})}
+  return null}
+function getTips(){
+  const L=[],{w,h}=tv(),top=-h/2,I=S.items,nm=t=>prods[t.p].name,hh=t=>{const b=box(t);return b[3]-b[1]},add=(k,t,d,f)=>L.push({k,t,d,f});
+  if(!H)return L;
+  for(const t of I){const n=Math.round(t.r/(Math.PI/2))*Math.PI/2;if(Math.abs(t.r-n)>.01&&Math.abs(t.r-n)<.35)add('tilt'+t.id,`${iga(nm(t))} 기울어져 있습니다`,'수평을 맞추면 훨씬 단정해 보입니다.',()=>{t.r=n})}
+  const over=t=>{const b=box(t);return b[2]>-w/2&&b[0]<w/2&&b[3]>top&&b[1]<h/2||I.some(o=>{if(o===t)return false;const c=box(o);return b[2]>c[0]&&b[0]<c[2]&&b[3]>c[1]&&b[1]<c[3]})};
+  const bad=[...I].reverse().find(over);
+  if(bad)add('over'+bad.id,`${iga(nm(bad))} 다른 것과 겹칩니다`,'빈 벽으로 옮기면 두 제품이 모두 잘 보입니다.',(I.every(t=>t.y<top)&&rowFix())||(()=>{const q=place(prods[bad.p],null,I.filter(o=>o!==bad));Object.assign(bad,{x:q.x,y:q.y,w:q.w,r:0})}));
+  if(I.length>2)add('many',`장식이 ${I.length}개라 조금 복잡합니다`,'한 벽에는 1~2개만 거는 편이 심플하고 예쁩니다.');
+  const A=I.filter(t=>t!==bad&&box(t)[3]<=top&&Math.abs(t.x)<w/2), O=I.filter(t=>t!==bad&&!A.includes(t));
+  const m=[...A].sort((a,b)=>b.w-a.w)[0];
+  if(m){
+    const p=prods[m.p],rt=m.w/w,room=cy>-1e8?top-cy:1e9;
+    if(A.length===1&&Math.abs(m.r)<.01){
+      if(rt<.42){const up=(p.sizes||[]).map(q=>q[1]).filter(v=>v>m.w+5&&v<=w*.7).sort((a,b)=>b-a);let f=null,v=0;for(v of up){const g=Math.max(60,Math.min(150,(room-v*p.ratio)/2));f=attempt(m,{w:v,x:0,y:top-g-v*p.ratio/2});if(f)break}
+        add('small',`${iga(nm(m))} TV에 비해 작아 보입니다`,p.ratio>.8&&!f?'하나만 걸면 허전해 보일 수 있습니다. 다른 장식과 나란히 걸거나 TV 옆에 걸어 보세요.':`TV 폭의 ${Math.round(rt*100)}%입니다. `+(f?`${v/10}cm로 바꾸면 균형이 좋아집니다.`:`이 TV에는 ${Math.round(w*.05)}~${Math.round(w*.066)}cm 제품이 잘 어울립니다.`),f)}
+      if(rt>.9)add('big',`${iga(nm(m))} TV에 비해 커 보입니다`,`TV 폭의 ${Math.round(rt*100)}%입니다. 3분의 2 정도가 보기 좋습니다.`)}
+    const B=A.map(box),gx=(Math.min(...B.map(b=>b[0]))+Math.max(...B.map(b=>b[2])))/2;
+    if(Math.abs(gx)>12)add('mid',A.length>1?'장식 묶음이 가운데에서 벗어났습니다':`${iga(nm(m))} 가운데에서 벗어났습니다`,`${gx>0?'오른쪽':'왼쪽'}으로 약 ${Math.max(1,Math.round(Math.abs(gx)/10))}cm 치우쳐 있습니다. TV 가운데에 맞춰 보세요.`,()=>A.forEach(t=>{t.x-=gx}));
+    const gap=top-box(m)[3],best=Math.max(60,Math.min(150,(room-hh(m))/2));
+    if(gap>260&&gap>best+60)add('high',`${eul(nm(m))} 조금 내려 보세요`,`TV에서 ${cm(gap)}cm 떨어져 있습니다. ${cm(best)}cm 정도면 TV와 한 세트로 보입니다. TV 위에 물건이 있으면 그대로 두세요.`,attempt(m,{y:m.y+gap-best}));
+    else if(gap<55&&best>gap+15)add('low',`${eul(nm(m))} 조금 올려 보세요`,`TV와 ${cm(gap)}cm로 너무 붙어 있어 답답해 보입니다.`,attempt(m,{y:m.y+gap-best}));
+    for(const t of A)if(t!==m&&Math.abs(t.y-m.y)>25)add('lv'+t.id,`${eul(nm(t))} ${nm(m)} 높이에 맞춰 보세요`,`높이가 ${cm(Math.abs(t.y-m.y))}cm 다릅니다. 가운데 높이를 맞추면 정돈돼 보입니다.`,attempt(t,{y:m.y})||rowFix());
+  }
+  for(const t of O){const sd=t.x<0?-1:1,bw=box(t)[2]-box(t)[0],g=Math.abs(t.x)-w/2-bw/2,above=box(t)[3]<=top+20;
+    if(above&&m){if(Math.abs(t.y-m.y)>25)add('lv'+t.id,`${eul(nm(t))} ${nm(m)} 높이에 맞춰 보세요`,`높이가 ${cm(Math.abs(t.y-m.y))}cm 달라 따로 노는 느낌이 납니다.`,attempt(t,{y:m.y})||rowFix())}
+    else if(above){const f=attempt(t,{x:sd*(w/2+150+bw/2),y:-h*.12});if(f)add('dn'+t.id,`${eul(nm(t))} TV 옆으로 내려 보세요`,'구석에 있는 것보다 TV 옆에 있을 때 더 안정돼 보입니다.',f)}
+    if(g>420){const f=attempt(t,{x:sd*(w/2+170+bw/2)});add('far'+t.id,`${iga(nm(t))} TV에서 멀리 떨어져 있습니다`,`TV 옆선에서 ${cm(g)}cm입니다. 17cm 정도로 당기면 한 세트로 보입니다.`,f)}
+    else if(!above&&g>=0&&g<55)add('near'+t.id,`${iga(nm(t))} TV에 너무 붙어 있습니다`,'10cm 이상 띄우면 여유 있어 보입니다.',attempt(t,{x:sd*(w/2+120+bw/2)}))}
+  if(!sample){
+    const e=(a,b)=>Math.hypot(S.q[a][0]-S.q[b][0],S.q[a][1]-S.q[b][1]),k=e(0,3)/e(1,2);if(k>1.13||k<.885)add('skew','사진이 옆에서 찍혔습니다','TV 정면에서 다시 찍으면 고객이 보기에 훨씬 좋습니다.');
+    const V=[];for(let i=0;i<=14;i++)for(let j=0;j<=6;j++){const X=(i/7-1)*w*.7,Y=j<4?top-60-j*110:top+(j-3)*h*.25;if(j>3&&Math.abs(X)<w/2+90||Y<cy)continue;const v=ap(H,X,Y),x=Math.floor(v[0]/photo.width*lum.width),y=Math.floor(v[1]/photo.height*lum.height);if(v[2]<=0||x<0||y<0||x>=lum.width||y>=lum.height)continue;const o=(y*lum.width+x)*4;V.push((lum.data[o]+lum.data[o+1]+lum.data[o+2])/3)}
+    if(V.length>20){V.sort((a,b)=>a-b);const md=V[V.length>>1],lo=V[Math.floor(V.length*.1)],hi=V[Math.floor(V.length*.9)];
+      if(md<85)add('dark','사진이 어둡습니다','거실 불을 켜고 다시 찍으면 장식이 더 잘 보입니다.');else if(hi-lo>62)add('sun','벽에 밝고 어두운 차이가 큽니다','햇빛이 들면 커튼을 치고 찍어 보세요. 벽이 고르게 나옵니다.')}}
+  const wire=I.find(t=>/디지털|LED|네온|조명/i.test(nm(t)));if(wire)add('wire',`${nm(wire)}: 전원선을 확인하세요`,'선이 있는 제품이면 콘센트 위치와 선 정리 방법을 고객에게 미리 안내해 주세요.');
+  return L}
+function showTips(){const b=$('tipb'),T=tvMode||cust?[]:getTips(),n=T.length;b.hidden=!S.items.length;b.textContent=n?`예쁘게 팁 ${n}`:'배치 좋아요';b.classList.toggle('ok',!n);
+  if(!tipMode)return;const L=$('tipl');L.textContent='';$('tipall').disabled=!T.some(t=>t.f);$('tipu').disabled=!past.length;
+  if(!n){const d=document.createElement('div'),e=document.createElement('div'),t=document.createElement('b');t.textContent='지금 배치가 좋습니다';e.append(t,'이대로 고객에게 보여주셔도 됩니다.');d.append(e);L.append(d)}
+  for(const t of T){const d=document.createElement('div'),e=document.createElement('div'),q=document.createElement('b');q.textContent=t.t;e.append(q,t.d);d.append(e);if(t.f){const f=document.createElement('button');f.textContent='고치기';f.onclick=()=>change(t.f);d.append(f)}L.append(d)}}
+$('tipb').onclick=()=>{endBefore();sel=null;tipMode=true;ui();$('panel').scrollTop=0};$('tipx').onclick=()=>{tipMode=false;ui()};$('tipu').onclick=()=>go(past,future);
+$('tipall').onclick=()=>change(()=>{const done={};for(let i=0;i<14;i++){const t=getTips().find(t=>t.f&&(done[t.k]||0)<2);if(!t)break;done[t.k]=(done[t.k]||0)+1;t.f()}});
+
 /* ---------- 고객 화면 ---------- */
-$('cin').onclick=()=>{endBefore();sync();if(S.k<3)custPrev=S.k;S.k=3;S.items=S.plans[3];sel=null;cust=true;$('cc').textContent='';
+$('cin').onclick=()=>{endBefore();sync();if(S.k<3)custPrev=S.k;tipMode=false;S.k=3;S.items=S.plans[3];sel=null;cust=true;$('cc').textContent='';
   for(const id of show){const p=prods[id];if(!p)continue;const b=document.createElement('button'),m=new Image,z=document.createElement('small');b.dataset.p=id;m.src=p.src;m.alt='';m.draggable=false;b.append(m,document.createTextNode(p.name),z);b.onclick=()=>custPick(p);$('cc').append(b);
     const t=S.plans.slice(0,3).flat().find(t=>t.p===id);z.textContent=`가로 ${cm(t?t.w:p.w)}cm`}
   keep();ui()};
@@ -379,7 +438,7 @@ function shrink(im,max){const z=Math.min(1,max/Math.max(im.naturalWidth,im.natur
 function setPhoto(c){photo=c;if(gl&&tex._){gl.deleteTexture(tex._);delete tex._}
   const s=document.createElement('canvas');s.width=120;s.height=Math.max(1,Math.round(120*c.height/c.width));const x=s.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,s.width,s.height);lum=x.getImageData(0,0,s.width,s.height)}
 async function onPhoto(e){const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{const c=shrink(await load(await read(f)),2400);endBefore();setPhoto(c);sample=false;cust=false;past=[];future=[];mark0=null;
+  try{const c=shrink(await load(await read(f)),2400);endBefore();setPhoto(c);sample=false;cust=false;tipMode=false;past=[];future=[];mark0=null;
     const w=c.width*.68,h=w*.575,x=(c.width-w)/2,y=c.height*.5-h/2;S={q:[[x,y],[x+w,y],[x+w,y+h],[x,y+h]],c:[c.width/2,c.height*.03],inch:S.inch,items:[],plans:[[],[],[],[]],k:0};fresh=true;solve();openTV();
     put('photo',c.toDataURL('image/jpeg',.9)).then(keep)
   }catch(_){say('이 사진은 열 수 없습니다. JPG나 PNG 사진으로 골라 주세요.')}}
