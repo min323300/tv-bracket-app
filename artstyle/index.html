@@ -671,17 +671,17 @@ async function reg(p){p.img=await load(p.src);
 
 /* ---------- 홈 화면에 추가 ---------- */
 {const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||/Macintosh/.test(ua)&&navigator.maxTouchPoints>1,and=/Android/.test(ua),inapp=/KAKAOTALK|NAVER\(|Instagram|FBAN|FBAV|Line\/|DaumApps/i.test(ua),alone=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
- let no=false;try{no=sessionStorage.getItem('bs-artstyle-ins')==='1'}catch(_){}
- $('ins').hidden=!!cl||self!==top||alone||no;
- $('insx').onclick=()=>{$('ins').hidden=true;try{sessionStorage.setItem('bs-artstyle-ins','1')}catch(_){}};
+ const pre=!!cl||self!==top,HOME='https://min323300.github.io/tv-bracket-app/artstyle/';
+ $('ins').hidden=alone&&!pre;
+ $('insx').onclick=()=>{$('ins').hidden=true};
  addEventListener('appinstalled',()=>{$('ins').hidden=true;say('홈 화면에 추가했습니다.')});
- const guide=()=>{const [p,l]=inapp?['지금은 카카오톡·네이버 같은 앱 안에서 열려 있어 바로 추가할 수 없습니다.',[`아래 ‘주소 복사’를 누르세요.`,ios?'사파리를 열어 주소를 붙여 넣으세요.':'크롬을 열어 주소를 붙여 넣으세요.','열린 화면에서 ‘홈 화면에 추가’를 다시 누르세요.']]
+ const guide=()=>{const [p,l]=pre?['여기는 미리보기 화면이라 홈 화면에 추가할 수 없습니다.',['아래 주소를 휴대폰의 크롬이나 사파리로 여세요.','열린 화면 위쪽의 ‘홈 화면에 추가’를 누르세요.']]:inapp?['지금은 카카오톡·네이버 같은 앱 안에서 열려 있어 바로 추가할 수 없습니다.',[`아래 ‘주소 복사’를 누르세요.`,ios?'사파리를 열어 주소를 붙여 넣으세요.':'크롬을 열어 주소를 붙여 넣으세요.','열린 화면에서 ‘홈 화면에 추가’를 다시 누르세요.']]
    :ios?['아이폰은 아래 순서로 추가합니다.',['화면의 공유 버튼(네모에서 화살표가 위로 나온 모양)을 누르세요. 안 보이면 ⋯ 안에 있습니다.','목록을 내려 ‘홈 화면에 추가’를 누르세요.','오른쪽 위 ‘추가’를 누르세요.']]
    :and?['브라우저 메뉴에서 추가합니다.',/SamsungBrowser/.test(ua)?['오른쪽 아래 ≡ 메뉴를 누르세요.','‘현재 페이지 추가’를 누르세요.','‘홈 화면’을 고르세요.']:['오른쪽 위 ⋮ 메뉴를 누르세요.','‘홈 화면에 추가’를 누르세요.','‘설치’ 또는 ‘추가’를 누르세요.']]
    :['컴퓨터에서는 크롬이나 엣지로 추가합니다.',['주소창 오른쪽의 설치 아이콘을 누르세요.','아이콘이 없으면 브라우저 메뉴에서 앱 설치를 찾아 주세요.']];
-  $('ip').textContent=p;$('ig').textContent='';for(const t of l)$('ig').append(el('li','',t));$('ie').textContent='';$('icp').hidden=!inapp;$('id').showModal()};
- $('insgo').onclick=async()=>{const e=window.bsInstall;if(!e)return guide();window.bsInstall=null;try{e.prompt();const c=await e.userChoice;if(c.outcome==='accepted')$('ins').hidden=true}catch(_){guide()}};
- $('icp').onclick=async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);$('ie').textContent='복사했습니다.'}catch(_){$('ie').textContent=u}};
+  $('ip').textContent=p;$('ig').textContent='';for(const t of l)$('ig').append(el('li','',t));$('ie').textContent='';if(pre){const a=el('a','',HOME);a.href=HOME;a.target='_blank';a.rel='noopener';a.style.cssText='color:var(--hotink);overflow-wrap:anywhere';$('ie').append(a)}$('icp').hidden=!inapp&&!pre;$('id').showModal()};
+ $('insgo').onclick=async()=>{const e=window.bsInstall;if(!e||pre)return guide();window.bsInstall=null;try{e.prompt();const c=await e.userChoice;if(c.outcome==='accepted')$('ins').hidden=true}catch(_){guide()}};
+ $('icp').onclick=async()=>{const u=pre?HOME:location.origin+location.pathname;try{await navigator.clipboard.writeText(u);$('ie').textContent='복사했습니다.'}catch(_){$('ie').textContent=u}};
  $('ix').onclick=()=>$('id').close()}
 
 /* ---------- 시작 ---------- */
