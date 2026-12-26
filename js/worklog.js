@@ -120,6 +120,6 @@ const WorkLog = {
       <p class="small muted">시간 기록 ${timed.length}건 / 시공완료 ${done.length}건 기준</p>
       ${table('시공자별', group(q => q.worker), true)}
       ${table('TV 크기별', group(q => q.calc?.sizeLabel))}
-      ${table('공법별', group(q => q.method === 'nodrill' ? '무타공' : (q.calc?.wallName || '') + ' 타공'))}`;
+      ${table('공법별', group(q => isCurtain(q) ? '커튼·블라인드' : q.method === 'nodrill' ? '무타공' : (q.calc?.wallName || '') + ' 타공'))}`;
   }
 };

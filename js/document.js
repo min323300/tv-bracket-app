@@ -92,6 +92,8 @@ const DocView = {
     if (q.status === '상담중') { q.status = '견적발송'; Store.upsert('quotes', q); const sel = $('#docStatus'); if (sel) sel.value = '견적발송'; }
   },
 
+  jobTitle(q) { return isCurtain(q) ? '커튼·블라인드 설치' : 'TV 설치'; },
+
   /* 휴대폰 전송·캡처용 한 장짜리 세로 카드 */
   cardHtml(q) {
     const s = Store.settings, c = s.company, k = q.calc || calcQuote(q);
@@ -100,16 +102,16 @@ const DocView = {
     const valid = parseYmd(q.date); valid.setDate(valid.getDate() + num(s.validDays || 14));
     return `
       <div class="qc-head">
-        ${c.logo ? `<img src="${c.logo}" alt="">` : '<div class="qc-logo">📺</div>'}
+        ${c.logo ? `<img src="${c.logo}" alt="">` : `<div class="qc-logo">${isCurtain(q) ? '🪟' : '📺'}</div>`}
         <div><b>${esc(c.name)}</b><span>${esc(c.phone)}</span></div>
       </div>
       <div class="qc-body">
-        <div class="qc-title">TV 설치 견적서</div>
+        <div class="qc-title">${this.jobTitle(q)} 견적서</div>
         <div class="qc-no">No. ${esc(q.no)} · ${fmtDate(q.date)}</div>
         <div class="qc-cust">
           <div><span>고객</span><b>${esc(q.customer.name) || '-'} 님</b></div>
-          <div><span>TV</span><b>${esc(k.sizeLabel || '')}${q.tvModel ? '<br><small>' + esc(q.tvModel) + '</small>' : ''}</b></div>
-          <div><span>시공</span><b>${q.method === 'nodrill' ? '무타공' : esc(k.wallName || '') + ' 타공'}</b></div>
+          ${isCurtain(q) ? `<div><span>시공</span><b>창문 ${curtainWindows(q)}개</b></div>` : `<div><span>TV</span><b>${esc(k.sizeLabel || '')}${q.tvModel ? '<br><small>' + esc(q.tvModel) + '</small>' : ''}</b></div>
+          <div><span>시공</span><b>${q.method === 'nodrill' ? '무타공' : esc(k.wallName || '') + ' 타공'}</b></div>`}
           ${q.visitDate ? `<div><span>방문</span><b>${fmtDate(q.visitDate)} ${esc(visitLabel(q))}</b></div>` : ''}
           ${q.customer.address ? `<div class="full"><span>주소</span><b>${esc(q.customer.address)}</b></div>` : ''}
         </div>
@@ -143,8 +145,8 @@ const DocView = {
         <tr><th>고객명</th><td>${esc(q.customer.name) || '-'} 님</td></tr>
         <tr><th>연락처</th><td>${esc(fmtPhone(q.customer.phone)) || '-'}</td></tr>
         <tr><th>설치 주소</th><td>${esc(q.customer.address) || '-'}</td></tr>
-        <tr><th>TV</th><td>${esc(k.sizeLabel || '')}${q.tvModel ? ' / ' + esc(q.tvModel) : ''}</td></tr>
-        <tr><th>벽체·공법</th><td>${esc(k.wallName || '')} / ${q.method === 'nodrill' ? '무타공' : '타공'}</td></tr>
+        ${isCurtain(q) ? `<tr><th>시공</th><td>커튼·블라인드 설치 / 창문 ${curtainWindows(q)}개</td></tr>` : `<tr><th>TV</th><td>${esc(k.sizeLabel || '')}${q.tvModel ? ' / ' + esc(q.tvModel) : ''}</td></tr>
+        <tr><th>벽체·공법</th><td>${esc(k.wallName || '')} / ${q.method === 'nodrill' ? '무타공' : '타공'}</td></tr>`}
         ${q.visitDate ? `<tr><th>방문 예정</th><td>${fmtDate(q.visitDate)} ${esc(visitLabel(q))}</td></tr>` : ''}
       </table>
       <table class="items">
@@ -168,12 +170,15 @@ const DocView = {
     const s = Store.settings, k = q.calc || calcQuote(q);
     const lines = q.lines || calcQuote(q).lines;
     const out = [];
-    out.push(`[${s.company.name}] TV 설치 견적 안내`);
+    out.push(`[${s.company.name}] ${this.jobTitle(q)} 견적 안내`);
     out.push(`견적번호 ${q.no} (${fmtDate(q.date)})`);
     out.push('');
     if (q.customer.name) out.push(`고객님: ${q.customer.name} 님`);
-    out.push(`TV: ${k.sizeLabel || ''}${q.tvModel ? ' / ' + q.tvModel : ''}`);
-    out.push(`벽체: ${k.wallName || ''} / ${q.method === 'nodrill' ? '무타공' : '타공'}`);
+    if (isCurtain(q)) out.push(`시공: 커튼·블라인드 설치 / 창문 ${curtainWindows(q)}개`);
+    else {
+      out.push(`TV: ${k.sizeLabel || ''}${q.tvModel ? ' / ' + q.tvModel : ''}`);
+      out.push(`벽체: ${k.wallName || ''} / ${q.method === 'nodrill' ? '무타공' : '타공'}`);
+    }
     if (q.customer.address) out.push(`주소: ${q.customer.address}`);
     out.push('');
     out.push('■ 시공 내역');
