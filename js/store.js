@@ -34,6 +34,8 @@ function defaultSettings() {
       { id: 'settop', name: '셋톱박스 숨김 설치', price: 10000 },
       { id: 'router', name: '공유기 숨김 설치', price: 10000 }
     ],
+    curtainPrice: 20000, // 커튼·블라인드: TV 설치와 함께할 때 창문 1개당, 커튼만 갈 때 추가 창문 1개당
+    curtainVisitPrice: 50000, // 커튼·블라인드만 방문할 때 기본 금액 (창문 1개 포함)
     vatMode: 'none', // none: 부가세 없음 / included: 금액에 포함 / add: 10% 별도 추가
     validDays: 14,
     footerNote: '· 본 견적은 발행일로부터 14일간 유효합니다.\n· 현장 벽체 상태에 따라 보강 공사가 필요한 경우 별도 견적이 적용될 수 있습니다.\n· 설치 후 1년간 브라켓 처짐·이탈 무상 A/S',
@@ -163,6 +165,7 @@ function newQuote() {
     wallId: 'concrete', method: 'drill', noDrillAmount: 0,
     reinforce: false, reinforceAmount: 0,
     qty: {},
+    job: 'tv', windows: 1, curtainAdd: 0, // job 'curtain': 커튼·블라인드만 방문 (windows개), curtainAdd: TV 설치와 함께 다는 창문 수
     bracket: 0, bracketSource: '', removal: 0, travel: 0,
     custom: [], discount: 0, source: '',
     visitDate: '', visitTime: '',
@@ -170,11 +173,21 @@ function newQuote() {
   };
 }
 
+/* 커튼·블라인드만 방문하는 견적인지 */
+function isCurtain(q) { return q.job === 'curtain'; }
+function curtainWindows(q) { return Math.max(1, num(q.windows)); }
+
 function calcQuote(q, s = Store.settings) {
   const lines = [];
+  const curtain = isCurtain(q);
   const size = s.sizes.find(x => x.id === q.sizeId) || s.sizes[0];
   const wall = s.walls.find(w => w.id === q.wallId);
-  if (q.method === 'nodrill') {
+  if (curtain) {
+    // 커튼·블라인드만: TV 설치비·벽체·브라켓 없이 방문 기본 금액(창문 1개 포함) + 추가 창문
+    const base = num(s.curtainVisitPrice), more = curtainWindows(q) - 1, unit = num(s.curtainPrice);
+    lines.push({ name: '커튼·블라인드 설치 (창문 1개 포함)', qty: 1, unit: base, amount: base });
+    if (more) lines.push({ name: '창문 추가', qty: more, unit, amount: more * unit });
+  } else if (q.method === 'nodrill') {
     // 무타공: 기본 설치비 대신 무타공 설치비(시작 가격부터, 견적마다 조정 가능). 타공비 없음.
     const nd = num(q.noDrillAmount) || num(s.noDrillPrice);
     lines.push({ name: `무타공 설치비 (${size.label})`, qty: 1, unit: nd, amount: nd });
@@ -186,14 +199,16 @@ function calcQuote(q, s = Store.settings) {
       lines.push({ name: `${wall.name} 타공${num(wall.price) ? '' : ' (기본 포함)'}`, qty: 1, unit: num(wall.price), amount: num(wall.price), hideZero: true });
     }
   }
-  if (q.reinforce && num(q.reinforceAmount)) lines.push({ name: '벽체 보강 (별도견적)', qty: 1, unit: num(q.reinforceAmount), amount: num(q.reinforceAmount) });
+  if (!curtain && q.reinforce && num(q.reinforceAmount)) lines.push({ name: '벽체 보강 (별도견적)', qty: 1, unit: num(q.reinforceAmount), amount: num(q.reinforceAmount) });
 
-  s.extras.forEach(x => {
+  if (!curtain) s.extras.forEach(x => {
     const n = num(q.qty?.[x.id]);
     if (n > 0) lines.push({ name: x.name, qty: n, unit: num(x.price), amount: n * num(x.price) });
   });
-  if (num(q.bracket)) lines.push({ name: '브라켓', qty: 1, unit: num(q.bracket), amount: num(q.bracket) });
-  if (num(q.removal)) lines.push({ name: '기존 TV 철거', qty: 1, unit: num(q.removal), amount: num(q.removal) });
+  const add = curtain ? 0 : num(q.curtainAdd);
+  if (add) lines.push({ name: '커튼·블라인드 설치 (창문)', qty: add, unit: num(s.curtainPrice), amount: add * num(s.curtainPrice) });
+  if (!curtain && num(q.bracket)) lines.push({ name: '브라켓', qty: 1, unit: num(q.bracket), amount: num(q.bracket) });
+  if (!curtain && num(q.removal)) lines.push({ name: '기존 TV 철거', qty: 1, unit: num(q.removal), amount: num(q.removal) });
   if (num(q.travel)) lines.push({ name: '출장비', qty: 1, unit: num(q.travel), amount: num(q.travel) });
   (q.custom || []).forEach(c => {
     if (c.name || num(c.amount)) lines.push({ name: c.name || '기타', qty: 1, unit: num(c.amount), amount: num(c.amount) });
@@ -205,5 +220,5 @@ function calcQuote(q, s = Store.settings) {
   let supply = net, vat = 0, total = net;
   if (s.vatMode === 'included') { supply = Math.round(net / 1.1); vat = net - supply; }
   else if (s.vatMode === 'add') { vat = Math.round(net * 0.1); total = net + vat; }
-  return { lines, subtotal, discount, net, supply, vat, total, sizeLabel: size.label, wallName: wall?.name || '' };
+  return { lines, subtotal, discount, net, supply, vat, total, sizeLabel: curtain ? '커튼·블라인드' : size.label, wallName: curtain ? '' : wall?.name || '' };
 }

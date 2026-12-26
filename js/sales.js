@@ -360,7 +360,7 @@ const SalesView = {
       head = ['견적번호', '작성일', '상태', '문의경로', '고객명', '연락처', '주소', 'TV크기', '모델명', '벽체', '공법', '방문일', '방문시간', '시공완료일', '할인', '부가세', '총액', '항목내역', '특이사항', '메모', '시공자', '시공시작', '시공종료', '소요(분)', '하청지급액', '소개업체', '소개코드', '소개비', '소개비정산'];
       rows = Store.list('quotes').sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(q => [
         q.no, q.date, q.status, q.source || '', q.customer.name, fmtPhone(q.customer.phone), q.customer.address, q.calc?.sizeLabel, q.tvModel,
-        q.calc?.wallName, q.method === 'nodrill' ? '무타공' : '타공', q.visitDate, q.visitTime, q.doneDate || '',
+        q.calc?.wallName, isCurtain(q) ? '커튼·블라인드' : q.method === 'nodrill' ? '무타공' : '타공', q.visitDate, q.visitTime, q.doneDate || '',
         q.calc?.discount || 0, q.calc?.vat || 0, q.total, (q.lines || []).map(l => `${l.name}${l.qty > 1 ? 'x' + l.qty : ''} ${l.amount}`).join(' / '),
         q.conditions, q.memo, q.worker || '', (q.workStart || '').replace('T', ' '), (q.workEnd || '').replace('T', ' '), WorkLog.minutes(q) ?? '', q.subPay || '',
         q.partnerName || '', q.refCode || '', q.partnerId ? num(q.refFee) : '', q.partnerId ? (q.refPaid ? '정산완료' + (q.refPaidDate ? ' ' + q.refPaidDate : '') : '미정산') : '']);

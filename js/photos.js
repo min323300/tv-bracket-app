@@ -147,6 +147,26 @@ const Photos = {
     toast(`사진 ${files.length}장을 내려받았습니다`);
   },
 
+  /* 커튼·블라인드만 시공한 건의 블로그 초안 */
+  curtainBlogText(q, list) {
+    const s = Store.settings, area = this.area(q.customer.address);
+    const put = want => list.map((p, i) => (want(p.tag) ? `[사진 ${i + 1}${p.tag ? ' - ' + p.tag : ''}]` : '')).filter(Boolean).join('\n');
+    return [
+      `제목: ${area ? area + ' ' : ''}커튼·블라인드 설치 후기`, '',
+      `안녕하세요, ${s.company.name}입니다.`,
+      `오늘은 ${area ? area + '에서 ' : ''}커튼·블라인드 설치를 진행했습니다.`, '',
+      '■ 시공 정보',
+      `· 지역: ${area || '(지역 입력)'}`,
+      `· 작업: 커튼·블라인드 설치 (창문 ${curtainWindows(q)}개)`,
+      `· 시공일: ${fmtDate(q.doneDate || q.visitDate || q.date)}`, '',
+      '■ 시공 전', put(t => t === '시공 전') || '(시공 전 사진)', '',
+      '■ 시공 과정', put(t => t === '시공 중') || '(시공 중 사진)', '',
+      '■ 시공 후', put(t => t !== '시공 전' && t !== '시공 중') || '(시공 후 사진)', '',
+      '■ 문의', `${s.company.name} ☎ ${s.company.phone}`, '',
+      `#커튼설치 #블라인드설치${area ? ' #' + area.split(' ').pop() + '커튼설치' : ''} #${s.company.name.replace(/\s/g, '')}`
+    ].join('\n');
+  },
+
   /* 주소에서 동네까지만 (시/구/군/동/읍/면) 남기고 아파트명·동호수는 빼기 */
   area(addr) {
     const parts = String(addr || '').split(/\s+/).filter(w => /(시|도|구|군|동|읍|면|가)$/.test(w) && !/\d/.test(w));
@@ -154,6 +174,7 @@ const Photos = {
   },
 
   blogText(q, list) {
+    if (isCurtain(q)) return this.curtainBlogText(q, list);
     const s = Store.settings, k = q.calc || calcQuote(q);
     const lines = (q.lines || calcQuote(q).lines);
     const area = this.area(q.customer.address);
