@@ -33,9 +33,10 @@ const SettingsView = {
       </section>
 
       <section class="card">
-        <h2>커튼 · 블라인드 단가</h2>
-        <div class="money-row"><span>커튼만 갈 때 기본 금액<br><small class="muted">창문 1개 포함</small></span><input class="input money" id="curtainVisit" value="${moneyVal(s.curtainVisitPrice)}"></div>
-        <div class="money-row"><span>창문 1개당 금액<br><small class="muted">TV와 함께할 때 · 창문 추가</small></span><input class="input money" id="curtainUnit" value="${moneyVal(s.curtainPrice)}"></div>
+        <h2>커튼 · 기타 벽걸이 단가</h2>
+        <div class="money-row"><span>TV 없이 갈 때 기본 금액<br><small class="muted">1개 포함, 한 번만 적용</small></span><input class="input money" id="curtainVisit" value="${moneyVal(s.curtainVisitPrice)}"></div>
+        <div class="money-row"><span>커튼 창문 1개당<br><small class="muted">TV와 함께할 때 · 추가할 때</small></span><input class="input money" id="curtainUnit" value="${moneyVal(s.curtainPrice)}"></div>
+        <div class="money-row"><span>기타 벽걸이 1개당<br><small class="muted">선반·거울·액자·시계 등</small></span><input class="input money" id="hangUnit" value="${moneyVal(s.hangPrice)}"></div>
       </section>
 
       <section class="card">
@@ -180,6 +181,7 @@ const SettingsView = {
       else if (x.id === 'noDrill') s.noDrillPrice = num(x.value);
       else if (x.id === 'curtainVisit') s.curtainVisitPrice = num(x.value);
       else if (x.id === 'curtainUnit') s.curtainPrice = num(x.value);
+      else if (x.id === 'hangUnit') s.hangPrice = num(x.value);
       else if (x.name === 'vat') s.vatMode = x.value;
       else if (x.id === 'validDays') s.validDays = num(x.value) || 14;
       else if (x.id === 'orangeHours') s.alarm.orangeHours = Math.max(1, num(x.value) || 3);
@@ -235,9 +237,9 @@ const SettingsView = {
       } else if (b.id === 'backupBtn') {
         this.backup();
       } else if (b.id === 'resetPrices') {
-        if (await confirmBox('TV 크기·벽체·무타공·추가 시공·커튼 단가를 처음 값으로 되돌릴까요?')) {
+        if (await confirmBox('TV 크기·벽체·무타공·추가 시공·커튼·기타 벽걸이 단가를 처음 값으로 되돌릴까요?')) {
           const d = defaultSettings();
-          Object.assign(s, { sizes: d.sizes, walls: d.walls, noDrillPrice: d.noDrillPrice, extras: d.extras, curtainPrice: d.curtainPrice, curtainVisitPrice: d.curtainVisitPrice });
+          Object.assign(s, { sizes: d.sizes, walls: d.walls, noDrillPrice: d.noDrillPrice, extras: d.extras, curtainPrice: d.curtainPrice, hangPrice: d.hangPrice, curtainVisitPrice: d.curtainVisitPrice });
           this.touch(); this.render(el); toast('단가를 초기화했습니다');
         }
       } else if (b.id === 'sheetTest') {

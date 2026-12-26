@@ -283,10 +283,11 @@ const Booking = {
       const size = s.sizes.find(z => z.id === st.sizeId);
       const amt = num(v('#bkAmount'));
       q.sizeId = size ? size.id : '';
+      if (size) q.job = 'tv'; // TV 크기를 고르면 TV 설치 예약
       q.bookingAmount = amt;
       q.total = amt;
       q.lines = amt ? [{ name: `설치 비용${size ? ` (${size.label})` : ''}`, qty: 1, unit: amt, amount: amt }] : [];
-      q.calc = { subtotal: amt, discount: 0, net: amt, supply: amt, vat: 0, total: amt, vatMode: 'none', sizeLabel: size ? size.label : '크기 미정', wallName: '' };
+      q.calc = { subtotal: amt, discount: 0, net: amt, supply: amt, vat: 0, total: amt, vatMode: 'none', sizeLabel: size ? size.label : isNoTv(q) ? noTvName(q) : '크기 미정', wallName: '' };
     }
     if (q.status === '시공완료' && !q.doneDate) q.doneDate = date;
     Store.upsert('quotes', q);

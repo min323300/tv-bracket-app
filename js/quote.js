@@ -33,14 +33,17 @@ const QuoteView = {
       <section class="card">
         <h2>작업 종류</h2>
         <div class="chips two">
-          <button type="button" class="chip" data-job="tv"><b>TV 설치</b><small>커튼 추가 가능</small></button>
-          <button type="button" class="chip" data-job="curtain"><b>커튼·블라인드만</b><small>기본 ${won(s.curtainVisitPrice)}</small></button>
+          <button type="button" class="chip" data-job="tv"><b>TV 설치</b><small>커튼·선반 추가 가능</small></button>
+          <button type="button" class="chip" data-job="curtain"><b>커튼·벽걸이만</b><small>기본 ${won(s.curtainVisitPrice)}</small></button>
         </div>
       </section>
 
       <section class="card" data-only="curtain">
-        <h2>1. 창문 개수</h2>
-        ${this.stepperRow('커튼·블라인드 설치', `기본 ${won(s.curtainVisitPrice)} (창문 1개 포함), 추가 1개당 ${won(s.curtainPrice)}`, 'windows', curtainWindows(q))}
+        <h2>1. 설치 개수</h2>
+        <p class="small muted">기본 ${won(s.curtainVisitPrice)}에 1개가 포함되고, 커튼과 벽걸이를 같이 해도 기본 금액은 한 번만 붙습니다.</p>
+        ${this.stepperRow('커튼·블라인드 (창문)', `추가 1개당 ${won(s.curtainPrice)}`, 'windows', num(q.windows))}
+        ${this.stepperRow('기타 벽걸이', `선반·거울·액자·시계 등<br>추가 1개당 ${won(s.hangPrice)}`, 'hangs', num(q.hangs))}
+        <p class="small muted">무거운 거울처럼 따로 견적할 것은 아래 "기타 추가 비용"에 이름과 금액을 적으세요.</p>
       </section>
 
       <section class="card" data-only="tv">
@@ -91,6 +94,7 @@ const QuoteView = {
             </div>
           </div>`).join('') || '<p class="muted">설정에서 추가 시공 항목을 등록하세요.</p>'}
         ${this.stepperRow('커튼·블라인드 설치', `창문 1개당 ${won(s.curtainPrice)}`, 'curtainAdd', num(q.curtainAdd))}
+        ${this.stepperRow('기타 벽걸이 설치', `선반·거울·액자·시계 등<br>1개당 ${won(s.hangPrice)}`, 'hangAdd', num(q.hangAdd))}
       </section>
 
       <section class="card">
@@ -173,7 +177,7 @@ const QuoteView = {
   },
 
   stepperRow(name, note, field, value) {
-    const btn = (d, label, cls = '') => `<button type="button" ${cls} data-count="${field}" data-d="${d}" aria-label="${name} 창문 ${label}">${d > 0 ? '+' : '−'}</button>`;
+    const btn = (d, label, cls = '') => `<button type="button" ${cls} data-count="${field}" data-d="${d}" aria-label="${name} ${label}">${d > 0 ? '+' : '−'}</button>`;
     return `<div class="stepper-row">
       <div class="name">${name}<small>${note}</small></div>
       <div class="stepper">${btn(-1, '빼기')}<output id="count-${field}">${value}</output>${btn(1, '더하기', 'class="plus"')}</div>
@@ -182,7 +186,7 @@ const QuoteView = {
 
   /* 작업 종류에 맞는 입력 칸만 보이기 (입력한 값은 지우지 않아 되돌려도 그대로) */
   showJob(el) {
-    const job = isCurtain(this.q) ? 'curtain' : 'tv';
+    const job = isNoTv(this.q) ? 'curtain' : 'tv';
     $$('[data-job]', el).forEach(b => b.classList.toggle('on', b.dataset.job === job));
     $$('[data-only]', el).forEach(x => x.classList.toggle('hidden', x.dataset.only !== job));
   },
@@ -215,8 +219,8 @@ const QuoteView = {
         q.job = t.dataset.job;
         this.showJob(el);
       } else if (t.dataset.count) {
-        const f = t.dataset.count, min = f === 'windows' ? 1 : 0;
-        q[f] = Math.max(min, (num(q[f]) || min) + Number(t.dataset.d));
+        const f = t.dataset.count;
+        q[f] = Math.max(0, num(q[f]) + Number(t.dataset.d));
         $('#count-' + f).textContent = q[f];
       } else if (t.dataset.size) {
         q.sizeId = t.dataset.size;
@@ -305,8 +309,9 @@ const QuoteView = {
     const q = this.q;
     const r = calcQuote(q);
     const size = Store.settings.sizes.find(z => z.id === q.sizeId);
-    if (!isCurtain(q) && q.method !== 'nodrill' && size && size.price == null && !num(q.customBase)) { toast('86인치 이상은 별도 견적 금액을 입력해 주세요'); $('#customBase')?.focus(); return; }
-    if (isCurtain(q)) { q.bracketSource = ''; q.tvModel = ''; q.method = 'drill'; } // TV용 값이 재고·통계에 섞이지 않게
+    if (isNoTv(q) && !r.lines.some(l => l.amount)) { toast('커튼 창문이나 벽걸이 개수를 눌러 주세요'); return; }
+    if (!isNoTv(q) && q.method !== 'nodrill' && size && size.price == null && !num(q.customBase)) { toast('86인치 이상은 별도 견적 금액을 입력해 주세요'); $('#customBase')?.focus(); return; }
+    if (isNoTv(q)) { q.bracketSource = ''; q.tvModel = ''; q.method = 'drill'; } // TV용 값이 재고·통계에 섞이지 않게
     if (!q.no) q.no = Store.nextQuoteNo(q.date || ymd());
     q.total = r.total;
     q.lines = r.lines.filter(l => !(l.hideZero && !l.amount));

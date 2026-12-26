@@ -30,7 +30,7 @@ let busy = 0; // 사진 줄이는 중인 개수
 const picked = {};
 
 // 선택 버튼(칩): 한 줄에서 하나만 선택, 다시 누르면 해제
-form.querySelectorAll('.chips').forEach(box => {
+form.querySelectorAll('.chips[data-name]').forEach(box => {
   box.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -39,6 +39,46 @@ form.querySelectorAll('.chips').forEach(box => {
     if (on) b.classList.add('on');
     picked[box.dataset.name] = on ? b.textContent : '';
   });
+});
+
+// 설치할 것: TV, 커튼·블라인드(창문 수), 기타 벽걸이(선반·거울·액자 등). 숫자는 개수, 0이면 안 함
+// 요금을 바꿀 때는 index.html 의 '설치비' 표도 함께 고치세요.
+const ETC_VISIT = 50000, ETC_UNIT = 20000; // TV 없이 방문할 때 기본(1개 포함) / 1개당
+const jobs = { tv: 1, curtain: 0, hang: 0 };
+const wonText = n => n.toLocaleString('ko-KR') + '원';
+function etcPrice() {
+  const n = jobs.curtain + jobs.hang;
+  return !n ? 0 : jobs.tv ? n * ETC_UNIT : ETC_VISIT + (n - 1) * ETC_UNIT;
+}
+/* 사장님께 가는 요청사항 첫 줄. 관리 앱(js/partners.js)이 이 문구에서 개수를 읽으므로 모양을 바꾸면 함께 고칠 것 */
+function jobLine() {
+  if (!jobs.curtain && !jobs.hang) return '';
+  const what = [jobs.curtain && `커튼·블라인드 창문 ${jobs.curtain}개`, jobs.hang && `기타 벽걸이 ${jobs.hang}개`].filter(Boolean).join(', ');
+  return `${jobs.tv ? '추가 작업' : '작업'}: ${what} (예상 ${jobs.tv ? '+' : ''}${wonText(etcPrice())})`;
+}
+function setJob(name, on) {
+  jobs[name] = on ? jobs[name] || 1 : 0;
+  drawJobs();
+}
+function drawJobs() {
+  const box = document.getElementById('job');
+  if (!box) return;
+  box.querySelectorAll('[data-job]').forEach(b => b.setAttribute('aria-pressed', !!jobs[b.dataset.job]));
+  box.querySelectorAll('[data-cnt]').forEach(c => { c.hidden = !jobs[c.dataset.cnt]; c.querySelector('output').textContent = jobs[c.dataset.cnt] || 1; });
+  form.querySelectorAll('[data-tv]').forEach(f => { f.hidden = !jobs.tv; });
+  const est = document.getElementById('jobEst'), price = etcPrice();
+  est.hidden = !price;
+  est.textContent = `${jobs.tv ? 'TV 설치비에 더해지는 금액' : '예상 설치비'} ${wonText(price)}. 제품값은 별도이고, 무거운 것은 사진을 보고 안내드려요.`;
+  form.dispatchEvent(new Event('jobchange'));
+}
+form.addEventListener('click', e => {
+  const j = e.target.closest('[data-job]'), step = e.target.closest('[data-cnt] button');
+  if (j) setJob(j.dataset.job, !jobs[j.dataset.job]);
+  if (step) {
+    const name = step.closest('[data-cnt]').dataset.cnt;
+    jobs[name] = Math.min(30, Math.max(1, jobs[name] + Number(step.dataset.d)));
+    drawJobs();
+  }
 });
 
 // 날짜를 고르면 요일 표시
@@ -126,12 +166,12 @@ if (bar && 'IntersectionObserver' in window) {
 function collect() {
   const v = n => (form.elements[n].value || '').trim();
   return {
-    phone: v('phone'), name: v('name'), model: v('model'), address: v('address'),
-    date: dateText(), time: picked.time || '', size: picked.size || '', bracket: picked.bracket || '',
-    wall: picked.wall || '', memo: v('memo'), website: v('website'),
+    phone: v('phone'), name: v('name'), model: jobs.tv ? v('model') : '해당 없음', address: v('address'),
+    date: dateText(), time: picked.time || '', size: jobs.tv ? picked.size || '' : 'TV 없음', bracket: jobs.tv ? picked.bracket || '' : '',
+    wall: picked.wall || '', memo: [jobLine(), v('memo')].filter(Boolean).join('\n'), website: v('website'),
     ref: REF, refName: REF ? '' : v('refName'),
     photos: [
-      ...photos.modelPhoto.map(data => ({ label: '모델명', data })),
+      ...(jobs.tv ? photos.modelPhoto : []).map(data => ({ label: '모델명', data })),
       ...photos.wallPhoto.map(data => ({ label: '벽', data }))
     ]
   };
@@ -140,9 +180,10 @@ function collect() {
 function check(d) {
   const box = n => form.elements[n].closest('.f');
   const bad = [];
+  if (!jobs.tv && !jobs.curtain && !jobs.hang) bad.push([document.getElementById('job'), '설치할 것을 하나 이상 골라 주세요.']);
   if (!/^0\d{8,10}$/.test(d.phone.replace(/\D/g, ''))) bad.push([box('phone'), '연락처(휴대폰 번호)를 적어 주세요.']);
-  if (!d.model && !photos.modelPhoto.length) bad.push([box('model'), '모델명을 적거나 사진을 1장 올려 주세요.']);
-  if (!d.bracket) bad.push([form.querySelector('[data-name=bracket]').closest('.f'), '브라켓이 있는지 하나 골라 주세요.']);
+  if (jobs.tv && !d.model && !photos.modelPhoto.length) bad.push([box('model'), '모델명을 적거나 사진을 1장 올려 주세요.']);
+  if (jobs.tv && !d.bracket) bad.push([form.querySelector('[data-name=bracket]').closest('.f'), '브라켓이 있는지 하나 골라 주세요.']);
   if (!d.address) bad.push([box('address'), '설치 주소를 적어 주세요.']);
   if (!d.date) bad.push([box('date'), '희망 날짜를 골라 주세요.']);
   if (!form.elements.agree.checked) bad.push([box('agree'), '동의에 체크해 주세요.']);
@@ -150,8 +191,8 @@ function check(d) {
 }
 
 function smsFallback(d) {
-  const body = ['[TV 설치 문의]', `연락처: ${d.phone}`, d.name && `성함: ${d.name}`, `주소: ${d.address}`,
-    `모델명: ${d.model || '(사진 따로 보낼게요)'}`, d.size && `크기: ${d.size}`, `브라켓: ${d.bracket}`,
+  const body = [jobs.tv ? '[TV 설치 문의]' : '[커튼·벽걸이 설치 문의]', `연락처: ${d.phone}`, d.name && `성함: ${d.name}`, `주소: ${d.address}`,
+    jobs.tv && `모델명: ${d.model || '(사진 따로 보낼게요)'}`, jobs.tv && d.size && `크기: ${d.size}`, jobs.tv && `브라켓: ${d.bracket}`,
     d.wall && `벽: ${d.wall}`, `희망: ${d.date} ${d.time}`, d.memo && `요청: ${d.memo}`,
     d.ref && `소개 코드: ${d.ref}`, d.refName && `소개 업체: ${d.refName}`].filter(Boolean).join('\n');
   return `sms:${PHONE}?body=${encodeURIComponent(body)}`;

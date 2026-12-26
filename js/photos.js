@@ -147,23 +147,25 @@ const Photos = {
     toast(`사진 ${files.length}장을 내려받았습니다`);
   },
 
-  /* 커튼·블라인드만 시공한 건의 블로그 초안 */
-  curtainBlogText(q, list) {
+  /* TV 없이 커튼·기타 벽걸이만 시공한 건의 블로그 초안 */
+  noTvBlogText(q, list) {
     const s = Store.settings, area = this.area(q.customer.address);
+    const work = noTvName(q) + ' 설치', dong = area.split(' ').pop();
+    const tags = [num(q.windows) && '#커튼설치 #블라인드설치', !num(q.windows) || num(q.hangs) ? '#벽걸이설치 #선반설치 #거울설치' : '', dong && `#${dong}${num(q.windows) ? '커튼설치' : '벽걸이설치'}`].filter(Boolean).join(' ');
     const put = want => list.map((p, i) => (want(p.tag) ? `[사진 ${i + 1}${p.tag ? ' - ' + p.tag : ''}]` : '')).filter(Boolean).join('\n');
     return [
-      `제목: ${area ? area + ' ' : ''}커튼·블라인드 설치 후기`, '',
+      `제목: ${area ? area + ' ' : ''}${work} 후기`, '',
       `안녕하세요, ${s.company.name}입니다.`,
-      `오늘은 ${area ? area + '에서 ' : ''}커튼·블라인드 설치를 진행했습니다.`, '',
+      `오늘은 ${area ? area + '에서 ' : ''}${work}를 진행했습니다.`, '',
       '■ 시공 정보',
       `· 지역: ${area || '(지역 입력)'}`,
-      `· 작업: 커튼·블라인드 설치 (창문 ${curtainWindows(q)}개)`,
+      `· 작업: ${work} (${noTvCount(q)})`,
       `· 시공일: ${fmtDate(q.doneDate || q.visitDate || q.date)}`, '',
       '■ 시공 전', put(t => t === '시공 전') || '(시공 전 사진)', '',
       '■ 시공 과정', put(t => t === '시공 중') || '(시공 중 사진)', '',
       '■ 시공 후', put(t => t !== '시공 전' && t !== '시공 중') || '(시공 후 사진)', '',
       '■ 문의', `${s.company.name} ☎ ${s.company.phone}`, '',
-      `#커튼설치 #블라인드설치${area ? ' #' + area.split(' ').pop() + '커튼설치' : ''} #${s.company.name.replace(/\s/g, '')}`
+      `${tags} #${s.company.name.replace(/\s/g, '')}`
     ].join('\n');
   },
 
@@ -174,7 +176,7 @@ const Photos = {
   },
 
   blogText(q, list) {
-    if (isCurtain(q)) return this.curtainBlogText(q, list);
+    if (isNoTv(q)) return this.noTvBlogText(q, list);
     const s = Store.settings, k = q.calc || calcQuote(q);
     const lines = (q.lines || calcQuote(q).lines);
     const area = this.area(q.customer.address);
