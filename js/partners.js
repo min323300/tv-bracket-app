@@ -170,6 +170,11 @@ const Partners = {
       const inch = num((String(inq.size || '').match(/\d+/g) || []).pop());
       const sizeId = inch ? sizeIdForInch(inch) : '';
       const size = Store.settings.sizes.find(z => z.id === sizeId);
+      // 문의 페이지가 요청사항 첫 줄에 적은 "작업: 커튼·블라인드 창문 2개, 기타 벽걸이 1개" (ask/ask.js jobLine)
+      const work = (String(inq.memo || '').match(/^(추가 )?작업: .*/) || [''])[0];
+      const cnt = re => num((work.match(re) || [])[1]);
+      const windows = cnt(/커튼·블라인드 창문 (\d+)개/), hangs = cnt(/기타 벽걸이 (\d+)개/);
+      const job = String(inq.size) === 'TV 없음' ? { job: 'curtain', windows, hangs } : { curtainAdd: windows, hangAdd: hangs };
       const memo = [
         (inq.date || inq.time) && `희망: ${[inq.date, inq.time].filter(Boolean).join(' ')}`,
         inq.bracket && `브라켓: ${inq.bracket}`, inq.wall && `벽: ${inq.wall}`,
@@ -180,8 +185,8 @@ const Partners = {
       const q = Object.assign(newQuote(), {
         id, createdAt: now, updatedAt: now, date: day, status: '상담중', booking: true,
         customer: { name: String(inq.name || ''), phone: fmtPhone(inq.phone), address: String(inq.address || '') },
-        tvModel: String(inq.model || ''), sizeId: size ? size.id : '', bookingAmount: 0, total: 0, lines: [],
-        calc: { subtotal: 0, discount: 0, net: 0, supply: 0, vat: 0, total: 0, vatMode: 'none', sizeLabel: size ? size.label : '크기 미정', wallName: '' },
+        ...job, tvModel: job.job ? '' : String(inq.model || ''), sizeId: size ? size.id : '', bookingAmount: 0, total: 0, lines: [],
+        calc: { subtotal: 0, discount: 0, net: 0, supply: 0, vat: 0, total: 0, vatMode: 'none', sizeLabel: job.job ? noTvName(job) : size ? size.label : '크기 미정', wallName: '' },
         memo, source: '', inquiry: true, unread: true, conditions: ''
       });
       if (inq.ref) q.refCode = this.cleanCode(inq.ref);
